@@ -88,3 +88,13 @@ O script DDL do projeto encontra-se em `sql/01_ddl.sql` e possui as seguintes ca
 - **Código DBML (dbdiagram.io):** [docs/der/barbearia.dbml](file:///home/antigravity/EndrewGomess/ARQDBA2/docs/der/barbearia.dbml)
 - **Script DDL Oracle:** [sql/01_ddl.sql](file:///home/antigravity/EndrewGomess/ARQDBA2/sql/01_ddl.sql)
 - **Documentação do DER:** [docs/der/README.md](file:///home/antigravity/EndrewGomess/ARQDBA2/docs/der/README.md)
+
+---
+
+## 8. Declaração de Uso de Ferramentas de Inteligência Artificial
+
+Em estrita conformidade com as diretrizes do edital da disciplina ARQDBA2 (*"Uso de IA: permitido como apoio, desde que declarado (ferramenta e finalidade) no relatório"*), a equipe declara o seguinte:
+
+- **Ferramenta Utilizada:** Antigravity (Google DeepMind / Gemini).
+- **Finalidade do Uso:** Apoio na estruturação conceitual da modelagem relacional, auxílio na sintaxe da linguagem DBML para geração visual no dbdiagram.io, sugestão de boas práticas de nomenclatura de constraints e revisão de compatibilidade sintática dos tipos de dados para o Oracle Database (19c/21c).
+- **Responsabilidade e Autoria Intelectual:** Todas as definições de regras de negócio, cardinalidades, tabelas, atributos, normalização até a 3FN e restrições de integridade foram analisadas, validadas, refinadas e compreendidas por todos os integrantes da equipe, estando os membros plenamente preparados para sua defesa técnica e justificativa na arguição oral individual.
