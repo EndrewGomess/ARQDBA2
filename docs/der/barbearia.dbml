@@ -1,0 +1,163 @@
+// ==============================================================================
+// PROJETO FINAL: Sistema de Barbearia (ARQDBA2 - IFSP Araraquara)
+// Modelagem Relacional para dbdiagram.io (DBML)
+// Equipe: Endrew Gomes (Líder CP1), Iago (Líder CP2), Felipe (Líder CP3/Final)
+// ==============================================================================
+
+Project ARQDBA2_Barbearia {
+  database_type: 'Oracle'
+  Note: '''
+    # Sistema de Agendamento e Ordens de Serviço para Barbearia
+    Banco de dados relacional normalizado até a 3ª Forma Normal (3FN).
+    Disciplina: Banco de Dados 2 (ARQDBA2) - IFSP Araraquara.
+  '''
+}
+
+// ------------------------------------------------------------------------------
+// ENUMS (Domínios de Restrição)
+// ------------------------------------------------------------------------------
+
+Enum status_agendamento {
+  AGENDADO [note: 'Horário reservado pelo cliente']
+  EM_ANDAMENTO [note: 'Cliente em atendimento na cadeira']
+  CONCLUIDO [note: 'Atendimento finalizado com sucesso']
+  CANCELADO [note: 'Agendamento desmarcado']
+}
+
+Enum forma_pagamento {
+  PIX
+  DINHEIRO
+  CARTAO_DEBITO
+  CARTAO_CREDITO
+}
+
+Enum flag_sim_nao {
+  S [note: 'Sim / Ativo']
+  N [note: 'Não / Inativo']
+}
+
+// ------------------------------------------------------------------------------
+// TABELAS
+// ------------------------------------------------------------------------------
+
+Table TB_CLIENTE {
+  id_cliente number [pk, increment, note: 'Identificador único do cliente']
+  nome varchar2(100) [not null, note: 'Nome completo do cliente']
+  telefone varchar2(20) [not null, unique, note: 'Telefone para contato e lembretes']
+  email varchar2(100) [unique, note: 'E-mail do cliente']
+  cpf varchar2(14) [unique, note: 'CPF no formato 000.000.000-00']
+  data_cadastro date [not null, default: `SYSDATE`, note: 'Data do registro no sistema']
+
+  Note: 'Clientes que utilizam os serviços da barbearia'
+}
+
+Table TB_BARBEIRO {
+  id_barbeiro number [pk, increment, note: 'Identificador único do barbeiro']
+  nome varchar2(100) [not null, note: 'Nome completo do profissional']
+  telefone varchar2(20) [not null, note: 'Telefone do profissional']
+  percentual_comissao number(5,2) [not null, default: 30.00, note: 'Percentual de comissão (ex: 30.00 = 30%)']
+  ativo char(1) [not null, default: 'S', note: 'Indica se está ativo (S/N)']
+
+  Note: 'Profissionais / barbeiros da barbearia'
+}
+
+Table TB_CATEGORIA_SERVICO {
+  id_categoria number [pk, increment, note: 'Identificador único da categoria']
+  nome varchar2(50) [not null, unique, note: 'Nome da categoria (Cabelo, Barba, Combo, etc.)']
+  descricao varchar2(200) [note: 'Descrição detalhada da categoria']
+
+  Note: 'Categorias para classificação dos serviços oferecidos'
+}
+
+Table TB_SERVICO {
+  id_servico number [pk, increment, note: 'Identificador único do serviço']
+  id_categoria number [not null, note: 'FK para a categoria do serviço']
+  nome varchar2(80) [not null, unique, note: 'Nome do serviço']
+  descricao varchar2(255) [note: 'Descrição do procedimento realizado']
+  preco number(8,2) [not null, note: 'Preço base do serviço']
+  duracao_minutos number(4) [not null, note: 'Tempo estimado de execução em minutos']
+  ativo char(1) [not null, default: 'S', note: 'Indica se o serviço está disponível (S/N)']
+
+  Note: 'Catálogo de serviços e procedimentos disponíveis'
+}
+
+Table TB_AGENDAMENTO {
+  id_agendamento number [pk, increment, note: 'Identificador único do agendamento']
+  id_cliente number [not null, note: 'FK para o cliente']
+  id_barbeiro number [not null, note: 'FK para o barbeiro selecionado']
+  data_hora_inicio date [not null, note: 'Data e hora prevista para o início']
+  data_hora_fim date [not null, note: 'Data e hora prevista para o término']
+  status varchar2(20) [not null, default: 'AGENDADO', note: 'Status atual: AGENDADO, EM_ANDAMENTO, CONCLUIDO, CANCELADO']
+  observacoes varchar2(255) [note: 'Observações específicas passadas pelo cliente']
+  data_criacao date [not null, default: `SYSDATE`, note: 'Data em que o agendamento foi registrado']
+
+  Note: 'Registro de agendamento de horários e ordem de serviço'
+}
+
+Table TB_ITEM_AGENDAMENTO {
+  id_item number [pk, increment, note: 'Identificador único do item']
+  id_agendamento number [not null, note: 'FK para o agendamento pai']
+  id_servico number [not null, note: 'FK para o serviço executado']
+  preco_cobrado number(8,2) [not null, note: 'Preço congelado no momento do atendimento']
+
+  indexes {
+    (id_agendamento, id_servico) [unique, name: 'UK_ITEM_AGENDAMENTO_SERVICO']
+  }
+
+  Note: 'Serviços inclusos em cada agendamento (permite múltiplos serviços)'
+}
+
+Table TB_PAGAMENTO {
+  id_pagamento number [pk, increment, note: 'Identificador único da transação de pagamento']
+  id_agendamento number [not null, unique, note: 'FK 1:1 para o agendamento faturado']
+  valor_bruto number(8,2) [not null, note: 'Soma dos itens antes de descontos']
+  valor_desconto number(8,2) [not null, default: 0.00, note: 'Descontos ou abatimentos aplicados']
+  valor_pago number(8,2) [not null, note: 'Valor final efetivamente recebido']
+  forma_pagamento varchar2(30) [not null, note: 'Método: PIX, DINHEIRO, CARTAO_DEBITO, CARTAO_CREDITO']
+  data_pagamento date [not null, default: `SYSDATE`, note: 'Data e hora da quitação']
+
+  Note: 'Controle financeiro e faturamento de agendamentos concluídos'
+}
+
+Table TB_LOG_AUDITORIA {
+  id_log number [pk, increment, note: 'Identificador sequencial do log']
+  tabela varchar2(30) [not null, note: 'Nome da tabela afetada']
+  operacao varchar2(10) [not null, note: 'Tipo de operação (INSERT, UPDATE, DELETE)']
+  usuario_oracle varchar2(50) [not null, default: `USER`, note: 'Usuário do banco de dados que disparou a alteração']
+  data_hora date [not null, default: `SYSDATE`, note: 'Momento exato da operação']
+  detalhes varchar2(500) [note: 'Informações contextuais (ex: ID modificado, campos alterados)']
+
+  Note: 'Tabela de auditoria para rastreamento de operações críticas e triggers'
+}
+
+// ------------------------------------------------------------------------------
+// RELACIONAMENTOS (Chaves Estrangeiras)
+// ------------------------------------------------------------------------------
+
+Ref: TB_CATEGORIA_SERVICO.id_categoria < TB_SERVICO.id_categoria [delete: restrict]
+Ref: TB_CLIENTE.id_cliente < TB_AGENDAMENTO.id_cliente [delete: restrict]
+Ref: TB_BARBEIRO.id_barbeiro < TB_AGENDAMENTO.id_barbeiro [delete: restrict]
+Ref: TB_AGENDAMENTO.id_agendamento < TB_ITEM_AGENDAMENTO.id_agendamento [delete: cascade]
+Ref: TB_SERVICO.id_servico < TB_ITEM_AGENDAMENTO.id_servico [delete: restrict]
+Ref: TB_AGENDAMENTO.id_agendamento - TB_PAGAMENTO.id_agendamento [delete: cascade]
+
+// ------------------------------------------------------------------------------
+// AGRUPAMENTOS LÓGICOS (TableGroups para visualização organizada no dbdiagram)
+// ------------------------------------------------------------------------------
+
+TableGroup Gestao_Cadastros {
+  TB_CLIENTE
+  TB_BARBEIRO
+  TB_CATEGORIA_SERVICO
+  TB_SERVICO
+}
+
+TableGroup Operacional_Atendimento {
+  TB_AGENDAMENTO
+  TB_ITEM_AGENDAMENTO
+}
+
+TableGroup Financeiro_Auditoria {
+  TB_PAGAMENTO
+  TB_LOG_AUDITORIA
+}
