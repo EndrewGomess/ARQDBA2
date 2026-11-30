@@ -8,12 +8,12 @@
 
 ## 1. Como Abrir e Visualizar no dbdiagram.io
 
-O arquivo fonte da modelagem está salvo em formato **DBML** em [barbearia.dbml](file:///home/antigravity/EndrewGomess/ARQDBA2/docs/der/barbearia.dbml).
+O arquivo fonte da modelagem está salvo em formato **DBML** em [barbearia.dbml](barbearia.dbml).
 
 ### Passo a passo rápido:
 1. Acesse **[dbdiagram.io](https://dbdiagram.io)**.
 2. Clique em **"Go to App"** / **"New Diagram"**.
-3. Copie todo o conteúdo do arquivo [`barbearia.dbml`](file:///home/antigravity/EndrewGomess/ARQDBA2/docs/der/barbearia.dbml) e cole no painel de código à esquerda.
+3. Copie todo o conteúdo do arquivo [`barbearia.dbml`](barbearia.dbml) e cole no painel de código à esquerda.
 4. O diagrama será gerado instantaneamente no canvas interativo com tabelas, cores por grupos (`TableGroup`) e linhas de relacionamento com cardinalidades.
 5. *(Opcional)* Clique em **Export** > **Export to PDF** ou **Export to PNG** para gerar a imagem que será anexada no documento do Checkpoint 1.
 
@@ -141,11 +141,19 @@ O modelo foi rigorosamente projetado para atender aos critérios da 3FN:
 | `TB_AGENDAMENTO` | Reservas e Ordens de Serviço | `id_agendamento` | `id_cliente` -> `TB_CLIENTE`<br>`id_barbeiro` -> `TB_BARBEIRO` |
 | `TB_ITEM_AGENDAMENTO` | Procedimentos de cada atendimento | `id_item` | `id_agendamento` -> `TB_AGENDAMENTO`<br>`id_servico` -> `TB_SERVICO` |
 | `TB_PAGAMENTO` | Faturamento e quitações (1:1) | `id_pagamento` | `id_agendamento` -> `TB_AGENDAMENTO` (UK) |
-| `TB_LOG_AUDITORIA` | Trilha de auditoria e triggers | `id_log` | - |
+| `TB_LOG_AUDITORIA` | Tabela reservada para auditoria | `id_log` | - |
 
 ---
 
 ## 5. Arquivos Gerados Nesta Etapa
-- Modelo DBML: [barbearia.dbml](file:///home/antigravity/EndrewGomess/ARQDBA2/docs/der/barbearia.dbml)
-- Script DDL Oficial Oracle: [sql/01_ddl.sql](file:///home/antigravity/EndrewGomess/ARQDBA2/sql/01_ddl.sql)
-- Documento de Proposta e Escopo: [docs/proposta_checkpoint1.md](file:///home/antigravity/EndrewGomess/ARQDBA2/docs/proposta_checkpoint1.md)
+- Modelo DBML: [barbearia.dbml](barbearia.dbml)
+- Script DDL Oficial Oracle: [sql/01_ddl.sql](../../sql/01_ddl.sql)
+- Documento de Proposta e Escopo: [docs/proposta_checkpoint1.md](../proposta_checkpoint1.md)
+
+## 6. Revisão técnica do CP2 (29/11/2026)
+
+Nenhuma coluna, constraint ou relação permanente foi alterada. O DDL é a referência dos tipos. Em particular, `valor_bruto`, `valor_desconto` e `valor_pago` são `NUMBER(8,2)`; `tabela` é `VARCHAR2(30)`, `operacao` é `VARCHAR2(10)`, `usuario_oracle` é `VARCHAR2(50)`, `data_hora` é `DATE` e `detalhes` é `VARCHAR2(500)`. Os horários do agendamento são `DATE`.
+
+No DBML, `increment` representa as identidades `GENERATED ALWAYS` do Oracle; IDs não devem ser inseridos manualmente. O índice único dos itens chama-se `UK_ITEM_AGEND_SERVICO`, conforme o DDL. Nome e telefone de barbeiro não têm UNIQUE. A cardinalidade de negócio exige itens no atendimento; o DDL permite temporariamente um cabeçalho sem itens (os testes usam esse estado para comprovar sua rejeição pela function/conclusão). Pagamento referencia o agendamento diretamente, em relação 0..1.
+
+As rotinas garantem a consistência do fluxo quando chamadas pelos clientes; DML direto pode violar regras entre tabelas que não são CHECKs do modelo. A auditoria não é populada nesta etapa. [Decisões e testes do CP2](../checkpoint2.md).

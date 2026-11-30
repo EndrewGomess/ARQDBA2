@@ -9,3 +9,7 @@ yarn-error.log*
 Thumbs.db
 .vscode/
 .idea/
+
+# Cliente de validacao Oracle em Python (somente fontes no repositorio)
+__pycache__/
+*.py[cod]

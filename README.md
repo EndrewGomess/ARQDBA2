@@ -1,68 +1,54 @@
-# Sistema de Barbearia — Projeto Final de Banco de Dados 2 (ARQDBA2)
+# Sistema de Barbearia — Banco de Dados 2 (ARQDBA2)
 
-Repositório dedicado ao Projeto Final da disciplina **Banco de Dados 2 (ARQDBA2)** do curso de Tecnologia em Sistemas para Internet (TSI) — **IFSP Câmpus Araraquara**.
+Sistema de Agendamento e Ordens de Serviço para Barbearia, com Oracle Database e PL/SQL. Projeto do curso de Tecnologia em Sistemas para Internet — IFSP Câmpus Araraquara, 2º semestre de 2026. **Docente:** Profª Renata Maria Porto Vanni. **Peso:** 30% da média semestral, dividido igualmente entre as três etapas.
 
-- **Docente:** Profª Renata Maria Porto Vanni
-- **Semestre:** 2º Semestre / 2026
-- **Peso:** 30% da Média Semestral
+## Equipe
 
----
+| Integrante | Liderança | Prazo | Foco |
+| --- | --- | --- | --- |
+| Endrew Gomes | Checkpoint 1 | 16/11/2026 | Proposta, DER em 3FN e DDL Oracle |
+| Iago | Checkpoint 2 | 30/11/2026 | Carga, PL/SQL, exceções, testes e protótipo |
+| Felipe | Entrega final | 07/12/2026 | Aplicação cliente, relatório, slides e defesa oral |
 
-## 👥 Equipe e Liderança por Etapa
+## Estado das entregas
 
-| Integrante | Papel / Liderança | Etapa e Prazo | Foco Principal |
-| :--- | :--- | :---: | :--- |
-| **Endrew Gomes** | **Líder Checkpoint 1** | **16/11/2026** | Proposta, Modelagem Relacional (DER em 3FN) e Script DDL Oracle |
-| **Iago** | **Líder Checkpoint 2** | **30/11/2026** | Carga de Dados Realistas, PL/SQL (Procedures/Functions) e Protótipo |
-| **Felipe** | **Líder Checkpoint 3** | **07/12/2026** | Aplicação Cliente, Relatório Técnico Final, Slides e Defesa Oral |
+| Etapa | Estado | Arquivos |
+| --- | --- | --- |
+| CP1 | Implementação existente preservada; feedback do CP1 não fornecido | [Proposta](docs/proposta_checkpoint1.md), [DBML](docs/der/barbearia.dbml), [DER/dicionário](docs/der/README.md), [DDL](sql/01_ddl.sql) |
+| CP2 | **Validado no Oracle local em 29/11/2026:** 91 verificações aprovadas em cada uma de duas execuções, demo repetida e concorrência aprovada; vídeo/prints e Moodle pendentes | [Escopo e rubrica](docs/checkpoint2.md), [relatório real](docs/evidencias/checkpoint2/validacao_oracle.md), [registros](docs/evidencias/checkpoint2/README.md) |
+| Final | Planejada | [Contexto, papéis e pendências](CONTEXTO.md) |
 
----
+O CP2 entrega duas procedures e uma function. O edital pede ao menos uma rotina nesta etapa. Segunda function, cinco consultas, duas views, aplicação completa e segurança ficam para a entrega final. Trigger e package são desejáveis no edital.
 
-## 📌 Status do Projeto
+## Validação técnica
 
-| Etapa | Entrega | Status | Documentação / Código |
-| :---: | :--- | :---: | :--- |
-| **CP1** | **Proposta & Modelagem DER (3FN)** | ✅ **Pronto** | [Proposta CP1](docs/proposta_checkpoint1.md) • [DER em DBML](docs/der/barbearia.dbml) • [Script 01_ddl.sql](sql/01_ddl.sql) |
-| **CP2** | **Protótipo Funcional & PL/SQL** | ⏳ Próximo | Carga DML + Procedures + Functions + Tratamento de Exceções |
-| **CP3** | **Entrega Final & Defesa Oral** | ⏳ Aguardando | Aplicação integrada + Relatório + Seminário |
+A implementação foi validada em **Oracle AI Database 26ai Free 23.26.4.0.0**. A suíte aprovou 91 verificações em cada uma de duas rodadas; a demonstração foi aprovada duas vezes e a concorrência foi verificada com duas conexões independentes. As três rotinas terminaram VALID e USER_ERRORS permaneceu vazio.
 
----
+Os testes incluem duas constraints e um índice temporários para provocar falhas após escritas. As verificações conferem SQLCODE, atomicidade e preservação do estado anterior. A demonstração confirma os sucessos e remove seus registros exclusivos. A massa original foi preservada, sem resíduos dos testes.
 
-## 🗄️ Estrutura do Repositório
+## Arquivos
 
 ```text
-ARQDBA2/
-├── CONTEXTO.md                  # Documento vivo de acompanhamento e requisitos do projeto
-├── README.md                    # Apresentação do repositório e instruções
-├── docs/                        # Documentação técnica e relatórios
-│   ├── proposta_checkpoint1.md  # Documento oficial entregue no Moodle (Checkpoint 1)
-│   ├── edital/                  # PDF oficial das instruções e rubricas do projeto
-│   └── der/                     # Modelagem Entidade-Relacionamento
-│       ├── barbearia.dbml       # Modelo DBML para importação direta no dbdiagram.io
-│       └── README.md            # Diagrama visual Mermaid, justificativa da 3FN e dicionário
-└── sql/                         # Scripts SQL/PLSQL ordenados para execução no Oracle
-    └── 01_ddl.sql               # Script DDL reexecutável (Drop/Create, Constraints, Índices)
+CONTEXTO.md                              Acompanhamento e planejamento
+docs/proposta_checkpoint1.md              Proposta e declaração de IA original
+docs/edital/                             PDF oficial da avaliação
+docs/der/                                DBML, Mermaid e dicionário
+docs/checkpoint2.md                       Escopo, contratos, erros e decisões técnicas
+docs/evidencias/checkpoint2/README.md      Índice dos registros reais; vídeo/prints pendentes
+docs/evidencias/checkpoint2/validacao_oracle.md  Resultados reais da validação
+tools/validar_oracle_local.py             Executor SQL*Plus e inspeção segura
+tools/testar_concorrencia_oracle.py       Duas conexões Oracle independentes
+sql/00_reset_instalar_checkpoint2.sql     Instalador com reset explícito
+sql/01_ddl.sql                           Oito tabelas, constraints e índices
+sql/02_dados.sql                         Massa fictícia, data-base 30/11/2026
+sql/04_plsql.sql                         Function e duas procedures
+sql/05_testes_plsql.sql                   Testes com asserções e rollback
+sql/06_demo_checkpoint2.sql               Protótipo de agendamento e conclusão
+sql/07_verificar_objetos.sql              USER_ERRORS e USER_OBJECTS
+sql/08_concorrencia_sessao_a.sql           Cenário concorrente: sessão A
+sql/09_concorrencia_sessao_b.sql           Cenário concorrente: sessão B
 ```
 
----
+A numeração 03 fica reservada às consultas planejadas. O DER está representado em [barbearia.dbml](docs/der/barbearia.dbml).
 
-## 🚀 Como Executar o Script DDL no Oracle Database
-
-O script [`sql/01_ddl.sql`](sql/01_ddl.sql) é totalmente reexecutável e preparado para qualquer ambiente Oracle (SQL Developer, Oracle Cloud FreeSQL, SQL*Plus ou VS Code Oracle Developer Tools):
-
-1. Conecte-se ao seu esquema no Oracle.
-2. Abra e execute o arquivo [`sql/01_ddl.sql`](sql/01_ddl.sql).
-3. O script:
-   - Limpa automaticamente as tabelas pré-existentes com `CASCADE CONSTRAINTS PURGE`.
-   - Cria as 8 tabelas com chaves primárias e colunas de identidade (`GENERATED ALWAYS AS IDENTITY`).
-   - Aplica constraints de integridade referencial (`FOREIGN KEY`), unicidade (`UNIQUE`) e validações de domínio (`CHECK`).
-   - Cria índices secundários para otimização de consultas de conflito de agenda.
-   - Popula os metadados do dicionário de dados (`COMMENT ON TABLE` e `COMMENT ON COLUMN`).
-
----
-
-## 📊 Como Visualizar o Diagrama no dbdiagram.io
-
-1. Abra **[dbdiagram.io](https://dbdiagram.io)**.
-2. Copie o código contido em [`docs/der/barbearia.dbml`](docs/der/barbearia.dbml).
-3. Cole no editor à esquerda para interagir com o diagrama completo e exportar em PNG ou PDF.
+Codex (OpenAI) foi usado como apoio à implementação, revisão, execução dos testes Oracle e documentação do CP2. A [declaração anterior de uso do Antigravity](docs/proposta_checkpoint1.md#8-declaração-de-uso-de-ferramentas-de-inteligência-artificial) permanece registrada. A validação técnica está registrada; compreensão/revisão pela equipe, vídeo/prints e envio Moodle permanecem pendentes.

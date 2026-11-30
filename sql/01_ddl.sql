@@ -8,6 +8,11 @@
 --   - Felipe       (Líder Checkpoint 3 - Aplicação & Defesa)
 -- ==============================================================================
 
+SET SERVEROUTPUT ON
+WHENEVER SQLERROR EXIT SQL.SQLCODE ROLLBACK
+PROMPT RESET ACADEMICO: este script REMOVE as oito tabelas e TODOS os seus dados.
+PROMPT Execute somente no esquema dedicado de testes da equipe. DDL faz COMMIT implicito.
+
 -- ------------------------------------------------------------------------------
 -- 1. LIMPEZA INICIAL (Reexecutabilidade: DROP com CASCADE CONSTRAINTS)
 -- ------------------------------------------------------------------------------

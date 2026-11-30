@@ -61,6 +61,8 @@ O banco de dados foi concebido e modelado utilizando a sintaxe **DBML (Database 
                         [TB_PAGAMENTO]
 ```
 
+**Nota da revisão técnica CP2:** o pagamento referencia diretamente `TB_AGENDAMENTO` (0..1), conforme o DDL e o DER; a disposição vertical do desenho acima não representa uma FK para itens. A declaração de IA abaixo é o registro original do CP1. O [acompanhamento do CP2](checkpoint2.md) registra separadamente as validações ainda pendentes.
+
 ### Justificativa de Conformidade com a 3FN:
 - **1FN:** Valores estritamente atômicos; inexistência de colunas multivaloradas ou grupos repetitivos. Múltiplos serviços são normalizados via `TB_ITEM_AGENDAMENTO`.
 - **2FN:** Todas as tabelas possuem chaves primárias numéricas geradas por identidade (`IDENTITY`), e todos os atributos dependem plenamente de sua respectiva chave primária, sem dependências parciais.
@@ -75,7 +77,7 @@ O script DDL do projeto encontra-se em `sql/01_ddl.sql` e possui as seguintes ca
 2. **Restrições de Integridade:**
    - Chaves Primárias (`PRIMARY KEY`) em todas as entidades.
    - Chaves Estrangeiras (`FOREIGN KEY`) com integridade referencial e exclusão em cascata onde pertinente (`ON DELETE CASCADE`).
-   - Unicidade (`UNIQUE`) para telefones, e-mails, CPFs e nomes de serviços.
+   - Unicidade (`UNIQUE`) para telefones, e-mails e CPFs dos clientes e nomes de serviços/categorias. Nome e telefone de barbeiro não possuem UNIQUE.
    - Restrições de Checagem (`CHECK`) validando percentuais (0 a 100), flags binárias (`S`/`N`), consistência cronológica (`data_hora_fim > data_hora_inicio`) e valores monetários positivos.
 3. **Índices Secundários de Performance:** Índices criados para otimizar pesquisas de conflito de agenda por barbeiro e relatórios de fluxo financeiro.
 4. **Metadados:** Documentação embarcada no catálogo de dados do Oracle por meio de instruções `COMMENT ON TABLE` e `COMMENT ON COLUMN`.
@@ -85,9 +87,9 @@ O script DDL do projeto encontra-se em `sql/01_ddl.sql` e possui as seguintes ca
 ## 7. Links e Acesso
 
 - **Repositório Git:** [https://github.com/EndrewGomess/ARQDBA2](https://github.com/EndrewGomess/ARQDBA2)
-- **Código DBML (dbdiagram.io):** [docs/der/barbearia.dbml](file:///home/antigravity/EndrewGomess/ARQDBA2/docs/der/barbearia.dbml)
-- **Script DDL Oracle:** [sql/01_ddl.sql](file:///home/antigravity/EndrewGomess/ARQDBA2/sql/01_ddl.sql)
-- **Documentação do DER:** [docs/der/README.md](file:///home/antigravity/EndrewGomess/ARQDBA2/docs/der/README.md)
+- **Código DBML (dbdiagram.io):** [docs/der/barbearia.dbml](der/barbearia.dbml)
+- **Script DDL Oracle:** [sql/01_ddl.sql](../sql/01_ddl.sql)
+- **Documentação do DER:** [docs/der/README.md](der/README.md)
 
 ---
 

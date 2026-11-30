@@ -38,6 +38,8 @@ Enum flag_sim_nao {
 
 // ------------------------------------------------------------------------------
 // TABELAS
+// increment representa GENERATED ALWAYS AS IDENTITY no DDL Oracle.
+// Nao inserir IDs explicitamente. Estrutura permanente preservada no CP2.
 // ------------------------------------------------------------------------------
 
 Table TB_CLIENTE {
@@ -101,7 +103,7 @@ Table TB_ITEM_AGENDAMENTO {
   preco_cobrado number(8,2) [not null, note: 'Preço congelado no momento do atendimento']
 
   indexes {
-    (id_agendamento, id_servico) [unique, name: 'UK_ITEM_AGENDAMENTO_SERVICO']
+    (id_agendamento, id_servico) [unique, name: 'UK_ITEM_AGEND_SERVICO']
   }
 
   Note: 'Serviços inclusos em cada agendamento (permite múltiplos serviços)'
