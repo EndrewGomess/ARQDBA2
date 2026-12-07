@@ -47,7 +47,8 @@ Para executar tudo em sequência no `sqlplus`, utilize [`sql/00_instalar_tudo.sq
 python3 -m pip install -r app/requirements.txt
 cp app/.env.example app/.env   # preencha usuario, senha e DSN locais
 python3 app/setup_db.py --testes
-python3 app/server.py          # abre a aplicacao web em http://127.0.0.1:8080
+python3 app/server.py                  # abre a aplicacao web padrao em http://127.0.0.1:8080
+streamlit run app/streamlit_app.py     # abre a interface em Streamlit (http://127.0.0.1:8501)
 ```
 
 ## Estrutura do Repositório
@@ -55,10 +56,13 @@ python3 app/server.py          # abre a aplicacao web em http://127.0.0.1:8080
 ```text
 CONTEXTO.md                          Acompanhamento e log de decisoes
 README.md                            Guia principal e ordem de execucao
+.streamlit/config.toml               Tema visual escuro e dourado da Barbearia
 app/
   .env.example                       Modelo de variaveis de ambiente (sem senhas)
-  requirements.txt                   Dependencia unica: python-oracledb
+  requirements.txt                   Dependencias Python (oracledb, streamlit, pandas, plotly)
   db.py                              Conexao Thin Mode e parser de erros ORA
+  barbearia_service.py               Camada de servicos Oracle PL/SQL e simulador demo
+  streamlit_app.py                   Interface Streamlit padrao barbearia
   setup_db.py                        Instalador/executor SQL e testes via Python
   cli_demo.py                        CLI interativo e demonstracao automatizada
   server.py                          Servidor Web e API REST integrada ao Oracle
