@@ -73,15 +73,17 @@ Rotinas entregues:
 
 O mínimo do CP2 no edital é **uma procedure ou function**, com parâmetros, cursor/FOR e exceções. Duas procedures e uma function são escolha desta implementação. O protótipo CP2 contém chamadas reais às rotinas e consultas de seus resultados; a aplicação cliente completa fica para a entrega final.
 
-Pendências finais sob liderança de Felipe (07/12/2026):
+Pendências finais sob liderança de Felipe (07/12/2026) — **Concluídas e validadas em Oracle 23ai Free em 06/12/2026:**
 
-- Segunda function planejada: `FNC_CALCULAR_COMISSAO_BARBEIRO(p_id_barbeiro, p_mes, p_ano)`.
-- Cinco consultas relevantes e duas views planejadas: `VW_AGENDA_DO_DIA` e `VW_FATURAMENTO_MENSAL_BARBEIRO`.
-- Usuário/role de privilégios mínimos documentado; aplicação cliente integrada; relatório técnico, slides, defesa oral e avaliações.
-- Trigger e package são desejáveis pelo edital. Deploy por link também é desejável; autenticação não foi acrescentada ao CP2.
-- Validação técnica Oracle e registros textuais concluídos. Revisão em equipe, vídeo/prints e entrega acadêmica permanecem pendentes; envio ainda não realizado.
+- Segunda function entregue: `FNC_CALCULAR_COMISSAO_BARBEIRO(p_id_barbeiro, p_mes, p_ano)` com cursor explícito e validação de parâmetros.
+- Seis consultas relevantes e duas views entregues em [`sql/03_consultas_views.sql`](sql/03_consultas_views.sql): `VW_AGENDA_DO_DIA` e `VW_FATURAMENTO_MENSAL_BARBEIRO` (cobrindo `JOIN`, `LEFT OUTER JOIN`, `HAVING`, subconsultas e `UNION ALL`).
+- Itens desejáveis entregues em [`sql/04_plsql.sql`](sql/04_plsql.sql): package `PKG_BARBEARIA` (incluindo `PRC_INICIAR_ATENDIMENTO`, `PRC_CANCELAR_ATENDIMENTO` e `PRC_REGISTRAR_ERRO_LOG` com `PRAGMA AUTONOMOUS_TRANSACTION`) e triggers DML `TRG_AUDITORIA_AGENDAMENTO` / `TRG_AUDITORIA_PAGAMENTO`.
+- Segurança entregue em [`sql/10_seguranca.sql`](sql/10_seguranca.sql): roles `RL_BARBEARIA_LEITURA` e `RL_BARBEARIA_OPERACAO` com menor privilégio e sem credenciais no repositório.
+- Aplicação cliente integrada entregue em `app/` (Web App `app/server.py` + `app/static/index.html`, CLI `app/cli_demo.py` e instalador Python `app/setup_db.py`).
+- Documentação final entregue: [Relatório Técnico Final](docs/relatorio_tecnico_final.md), [Manual de Apresentação e Execução](docs/manual_apresentacao.md), [Roteiro de Slides](docs/slides_apresentacao.md) e suíte [`sql/11_testes_entrega_final.sql`](sql/11_testes_entrega_final.sql) (16/16 aprovadas + 91/91 do CP2).
+- Restam apenas atividades acadêmicas presenciais/Moodle: envio dos arquivos/links, apresentação do seminário (15 min + 10 min defesa oral), autoavaliação e avaliação por pares.
 
-Uso de IA no CP2: Codex (OpenAI) como apoio à implementação, revisão, execução dos testes Oracle e documentação. A declaração anterior do Antigravity na [proposta CP1](docs/proposta_checkpoint1.md) foi preservada; não implica validação ou compreensão já realizada por todos os integrantes sobre o CP2.
+Uso de IA: Antigravity (Google DeepMind / Gemini) no CP1 e na Entrega Final; Codex (OpenAI) no CP2 — tudo formalmente declarado em [docs/relatorio_tecnico_final.md](docs/relatorio_tecnico_final.md).
 
 ---
 
@@ -91,4 +93,6 @@ Uso de IA no CP2: Codex (OpenAI) como apoio à implementação, revisão, execu�
 | :--- | :--- | :--- |
 | **15/11/2026** | Antigravity | Criação do arquivo de contexto com base no edital oficial obtido via Google Drive. |
 | **15/11/2026** | Antigravity / Endrew | Definição do tema oficial (**Barbearia**) e mapeamento das responsabilidades por etapa: **Endrew** (Checkpoint 1), **Iago** (Checkpoint 2) e **Felipe** (Checkpoint 3 / Final). |
-|
+| **29/11/2026** | Iago / Felipe | Implementação e validação do Checkpoint 2 (carga, PL/SQL, 91 testes, demo e concorrência). |
+| **06/12/2026** | Antigravity / Equipe | Finalização completa da Entrega Final: views/consultas (`03`), `FNC_CALCULAR_COMISSAO_BARBEIRO`, `PKG_BARBEARIA`, triggers DML, roles (`10`), suíte final (`11`), aplicação Web/CLI (`app/`), relatório técnico, manual de execução e slides. |
+
