@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Barbearia Araraquara — Agendamento &amp; Servicos</title>
+  <meta name="description" content="Sistema de agendamento, atendimento e comissoes para barbearia em Araraquara." />
+  <link rel="stylesheet" href="/static/prototipo.css" />
+</head>
+<body>
+  <!-- TOP HEADER -->
+  <header class="top-header">
+    <div class="header-main">
+      <a class="brand-wordmark" id="brand-home-link" onclick="switchView('vitrine')">
+        <span class="logo-main">barbearia<span class="logo-dot">.</span></span>
+        <span class="logo-sub">araraquara</span>
+      </a>
+
+      <div class="search-pill" role="search">
+        <div class="search-segment">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input type="text" id="search-service-input" placeholder="Buscar corte, barba ou barbeiro..." oninput="renderVitrine()" />
+        </div>
+        <div class="search-divider"></div>
+        <div class="search-segment" style="max-width:190px;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+          <input type="text" id="search-location-input" value="Araraquara, SP" readonly aria-label="Localizacao" />
+        </div>
+        <div class="search-divider"></div>
+        <div class="search-segment" style="max-width:215px;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <input type="datetime-local" id="search-when-input" value="2026-12-07T14:00" aria-label="Data e horario desejado" />
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="conn-badge" id="proto-conn-badge">
+          <span class="conn-dot" id="proto-conn-dot"></span>
+          <span id="proto-conn-text">Atendimento Online</span>
+        </div>
+        <button class="client-pill" id="btn-novo-cliente-header" onclick="openClienteModal()">
+          + Novo Cliente
+        </button>
+      </div>
+    </div>
+
+    <nav class="header-nav" aria-label="Categorias e modulos">
+      <button class="nav-link active" data-view="vitrine" data-cat="TODAS" onclick="selectTopNav(this)">Barbeiros &amp; Servicos</button>
+      <button class="nav-link" data-view="vitrine" data-cat="Cabelo" onclick="selectTopNav(this)">Cabelo</button>
+      <button class="nav-link" data-view="vitrine" data-cat="Barba" onclick="selectTopNav(this)">Barba</button>
+      <button class="nav-link" data-view="vitrine" data-cat="Cuidados" onclick="selectTopNav(this)">Cuidados</button>
+      <span class="nav-sep"></span>
+      <button class="nav-link" data-view="agenda" onclick="selectTopNav(this)">Agenda &amp; Atendimentos</button>
+      <button class="nav-link" data-view="comissoes" onclick="selectTopNav(this)">Comissoes &amp; Caixa</button>
+      <button class="nav-link" data-view="sql" onclick="selectTopNav(this)">Relatorios &amp; Historico</button>
+    </nav>
+  </header>
+
+  <main class="page-wrap">
+    <!-- NOTIFICACAO DINAMICA (OCULTA POR PADRAO) -->
+    <div class="oracle-console" id="proto-console" role="status" aria-live="polite">
+      <span id="proto-console-msg"></span>
+      <button class="toast-close" onclick="hideToast()" aria-label="Fechar aviso">X</button>
+    </div>
+
+    <!-- ==================== VIEW 1: VITRINE ==================== -->
+    <section class="panel-section active" id="view-vitrine">
+      <div class="toolbar-row">
+        <div class="toolbar-left">
+          <button class="btn-outline" id="btn-toggle-ativos" onclick="toggleSomenteAtivos()">
+            <span id="lbl-somente-ativos">Filtros: Todos os Barbeiros</span>
+          </button>
+          <select class="select-pill" id="sort-barbers" onchange="renderVitrine()" aria-label="Ordenar barbeiros">
+            <option value="recomendado">Ordenar por: Recomendado</option>
+            <option value="comissao">Maior Comissao</option>
+            <option value="nome">Ordem Alfabetica</option>
+          </select>
+          <button class="btn-outline" id="btn-clear-barber" style="display:none;" onclick="clearBarberFilter()">
+            Limpar selecao de barbeiro
+          </button>
+        </div>
+        <div class="toolbar-left">
+          <button class="btn-outline" onclick="switchView('agenda')">Ver Agenda de Hoje</button>
+        </div>
+      </div>
+
+      <h1 class="section-heading" id="vitrine-heading">Barbearia perto de voce em Araraquara (<span id="count-barbeiros">4</span> profissionais)</h1>
+      <p class="section-sub">Escolha um profissional, selecione os servicos desejados e agende seu horario.</p>
+
+      <!-- CARROSSEL DE BARBEIROS -->
+      <div class="featured-grid" id="featured-barbers-grid"></div>
+
+      <!-- PILULAS DE CATEGORIA -->
+      <div class="cat-pills" id="category-pills">
+        <button class="cat-pill active" data-cat="TODAS" onclick="setCategoryFilter('TODAS')">Todos os Servicos</button>
+        <button class="cat-pill" data-cat="Cabelo" onclick="setCategoryFilter('Cabelo')">Cabelo</button>
+        <button class="cat-pill" data-cat="Barba" onclick="setCategoryFilter('Barba')">Barba</button>
+        <button class="cat-pill" data-cat="Cuidados" onclick="setCategoryFilter('Cuidados')">Cuidados</button>
+      </div>
+
+      <!-- LISTAGEM DETALHADA BARBEIRO + SERVICOS -->
+      <div id="barber-listings"></div>
+    </section>
+
+    <!-- ==================== VIEW 2: AGENDA & ATENDIMENTOS ==================== -->
+    <section class="panel-section" id="view-agenda">
+      <div class="kpi-strip" id="agenda-kpis"></div>
+
+      <div class="card-box">
+        <div class="toolbar-row" style="margin-bottom:14px;">
+          <div>
+            <h2 style="font-size:18px; font-weight:700;">Agenda de Atendimentos</h2>
+            <p class="section-sub" style="margin-bottom:0;">Acompanhe os horarios marcados, inicie atendimentos, registre pagamentos ou cancele reservas.</p>
+          </div>
+          <div class="toolbar-left">
+            <select class="select-pill" id="agenda-filter-status" onchange="renderAgendaTable()">
+              <option value="">Todos os status</option>
+              <option value="AGENDADO">AGENDADO</option>
+              <option value="EM_ANDAMENTO">EM_ANDAMENTO</option>
+              <option value="CONCLUIDO">CONCLUIDO</option>
+              <option value="CANCELADO">CANCELADO</option>
+            </select>
+            <select class="select-pill" id="agenda-filter-barber" onchange="renderAgendaTable()">
+              <option value="">Todos os barbeiros</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Atendimento</th>
+                <th>Data / Horario</th>
+                <th>Cliente</th>
+                <th>Barbeiro</th>
+                <th>Servicos</th>
+                <th>Previsto</th>
+                <th>Pago</th>
+                <th>Status</th>
+                <th>Acoes</th>
+              </tr>
+            </thead>
+            <tbody id="agenda-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: COMISSOES & CAIXA ==================== -->
+    <section class="panel-section" id="view-comissoes">
+      <div class="card-box">
+        <h2 style="font-size:18px; font-weight:700; margin-bottom:4px;">Calculadora de Comissao Mensal</h2>
+        <p class="section-sub">Calcule o repasse do profissional com base nos atendimentos concluidos no mes e ano selecionados.</p>
+        <div class="grid-3" style="align-items:end; max-width:780px;">
+          <div class="field-group" style="margin-bottom:0;">
+            <label for="calc-com-barber">Barbeiro</label>
+            <select id="calc-com-barber"></select>
+          </div>
+          <div class="field-group" style="margin-bottom:0;">
+            <label for="calc-com-mes">Mes (1..12)</label>
+            <input type="number" id="calc-com-mes" value="11" min="1" max="15" />
+          </div>
+          <div class="field-group" style="margin-bottom:0;">
+            <label for="calc-com-ano">Ano</label>
+            <input type="number" id="calc-com-ano" value="2026" min="2000" max="2100" />
+          </div>
+        </div>
+        <div style="margin-top:14px; display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+          <button class="btn-reservar" onclick="calcularComissao()">Calcular Comissao</button>
+          <span id="calc-com-result" style="font-size:15px; font-weight:700; color:var(--teal);"></span>
+        </div>
+      </div>
+
+      <div class="card-box">
+        <h2 style="font-size:18px; font-weight:700; margin-bottom:4px;">Faturamento Mensal por Barbeiro</h2>
+        <p class="section-sub">Resumo de atendimentos pagos, descontos concedidos, receita liquida e comissao por barbeiro.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Barbeiro</th>
+                <th>Ativo</th>
+                <th>% Comissao</th>
+                <th>Competencia</th>
+                <th>Qtd Pagos</th>
+                <th>Bruto</th>
+                <th>Descontos</th>
+                <th>Liquido</th>
+                <th>Comissao</th>
+              </tr>
+            </thead>
+            <tbody id="faturamento-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: RELATORIOS & HISTORICO ==================== -->
+    <section class="panel-section" id="view-sql">
+      <div class="card-box">
+        <h2 style="font-size:18px; font-weight:700; margin-bottom:4px;">Relatorios Gerenciais</h2>
+        <p class="section-sub">Consulte faturamento por forma de pagamento, desempenho de servicos, clientes frequentes e comparativo de receita.</p>
+        <div class="toolbar-left" id="sql-query-buttons" style="margin-bottom:12px;"></div>
+        <div id="sql-query-meta" style="font-size:13px; color:var(--muted); margin-bottom:10px;"></div>
+        <div class="table-wrap">
+          <table>
+            <thead id="sql-result-head"></thead>
+            <tbody id="sql-result-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card-box">
+        <h2 style="font-size:18px; font-weight:700; margin-bottom:4px;">Historico de Movimentacoes</h2>
+        <p class="section-sub">Registro automatico de agendamentos, alteracoes de status, pagamentos e alertas operacionais.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Registro</th>
+                <th>Origem</th>
+                <th>Acao</th>
+                <th>Responsavel</th>
+                <th>Data / Hora</th>
+                <th>Detalhes</th>
+              </tr>
+            </thead>
+            <tbody id="logs-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL 1: RESERVAR HORARIO -->
+  <div class="modal-backdrop" id="modal-reserva">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3 style="font-size:18px; font-weight:700;">Reservar Horario</h3>
+          <p style="font-size:12px; color:var(--muted);" id="res-barber-subtitle"></p>
+        </div>
+        <button class="modal-close" onclick="closeModal('modal-reserva')" aria-label="Fechar">X</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="field-group">
+          <label for="res-cliente">Cliente</label>
+          <select id="res-cliente"></select>
+        </div>
+        <div class="field-group">
+          <label for="res-barbeiro">Barbeiro</label>
+          <select id="res-barbeiro" onchange="renderBusySlots(); updateReservaSummary();"></select>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label for="res-inicio">Data e Horario de Inicio</label>
+        <input type="datetime-local" id="res-inicio" />
+        <div style="font-size:11px; color:var(--muted); margin-top:6px;">
+          Horarios ja ocupados neste profissional:
+        </div>
+        <div class="busy-slots" id="res-busy-slots"></div>
+      </div>
+
+      <div class="field-group">
+        <label>Servicos</label>
+        <div class="srv-checklist" id="res-servicos-list"></div>
+      </div>
+
+      <div class="field-group">
+        <label for="res-obs">Observacoes</label>
+        <input type="text" id="res-obs" placeholder="Ex.: Degrade baixo, preferencia por navalha" maxlength="255" />
+      </div>
+
+      <div class="modal-summary">
+        <div>
+          <div style="font-size:12px; color:var(--muted);">Duracao estimada</div>
+          <div style="font-size:15px; font-weight:700;" id="res-total-min">0 min</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:12px; color:var(--muted);">Valor total previsto</div>
+          <div style="font-size:18px; font-weight:800; color:var(--teal);" id="res-total-val">R$ 0,00</div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-outline" onclick="closeModal('modal-reserva')">Cancelar</button>
+        <button class="btn-reservar" onclick="confirmarReserva()">Confirmar Reserva</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: CONCLUIR & PAGAR -->
+  <div class="modal-backdrop" id="modal-concluir">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-head">
+        <div>
+          <h3 style="font-size:18px; font-weight:700;">Finalizar Atendimento #<span id="concl-id"></span></h3>
+          <p style="font-size:12px; color:var(--muted);" id="concl-sub"></p>
+        </div>
+        <button class="modal-close" onclick="closeModal('modal-concluir')" aria-label="Fechar">X</button>
+      </div>
+
+      <div class="field-group">
+        <label for="concl-desconto">Desconto (R$)</label>
+        <input type="number" step="0.01" id="concl-desconto" value="0" />
+      </div>
+      <div class="field-group">
+        <label for="concl-forma">Forma de Pagamento</label>
+        <select id="concl-forma">
+          <option value="PIX">PIX</option>
+          <option value="DINHEIRO">DINHEIRO</option>
+          <option value="CARTAO_DEBITO">CARTAO_DEBITO</option>
+          <option value="CARTAO_CREDITO">CARTAO_CREDITO</option>
+        </select>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-outline" onclick="closeModal('modal-concluir')">Voltar</button>
+        <button class="btn-reservar" onclick="confirmarConclusao()">Confirmar Pagamento</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: NOVO CLIENTE -->
+  <div class="modal-backdrop" id="modal-cliente">
+    <div class="modal-card" style="max-width:460px;">
+      <div class="modal-head">
+        <div>
+          <h3 style="font-size:18px; font-weight:700;">Cadastrar Novo Cliente</h3>
+          <p style="font-size:12px; color:var(--muted);">Preencha os dados para cadastro rapido.</p>
+        </div>
+        <button class="modal-close" onclick="closeModal('modal-cliente')" aria-label="Fechar">X</button>
+      </div>
+
+      <div class="field-group">
+        <label for="cli-nome">Nome completo *</label>
+        <input type="text" id="cli-nome" placeholder="Ex.: Lucas Andrade" />
+      </div>
+      <div class="field-group">
+        <label for="cli-tel">Telefone / WhatsApp *</label>
+        <input type="text" id="cli-tel" placeholder="16991234567" />
+      </div>
+      <div class="grid-2">
+        <div class="field-group">
+          <label for="cli-email">E-mail</label>
+          <input type="email" id="cli-email" placeholder="lucas@exemplo.com" />
+        </div>
+        <div class="field-group">
+          <label for="cli-cpf">CPF</label>
+          <input type="text" id="cli-cpf" placeholder="000.000.000-00" />
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-outline" onclick="closeModal('modal-cliente')">Cancelar</button>
+        <button class="btn-reservar" onclick="salvarNovoCliente()">Salvar Cliente</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/prototipo.js"></script>
+</body>
+</html>

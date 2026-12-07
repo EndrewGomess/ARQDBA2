@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import mimetypes
 import os
 import sys
 from datetime import datetime
@@ -180,6 +181,31 @@ class BarbeariaHandler(BaseHTTPRequestHandler):
             data = html_path.read_bytes()
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+
+        if path in ("/prototipo", "/prototipo.html"):
+            proto_path = STATIC_DIR / "prototipo.html"
+            data = proto_path.read_bytes()
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+
+        if path.startswith("/static/"):
+            rel = path[len("/static/"):]
+            target = (STATIC_DIR / rel).resolve()
+            if not str(target).startswith(str(STATIC_DIR.resolve())) or not target.is_file():
+                self.send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Arquivo estatico nao encontrado."})
+                return
+            mime, _ = mimetypes.guess_type(str(target))
+            data = target.read_bytes()
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", mime or "application/octet-stream")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
@@ -498,16 +524,19 @@ class BarbeariaHandler(BaseHTTPRequestHandler):
 
 
 def main() -> int:
-    try:
-        OracleConfig.from_env()
-    except Exception as exc:
-        print(f"ERRO de configuracao: {exc}", file=sys.stderr)
-        return 1
+    offline_preview = "--offline-preview" in sys.argv
+    if not offline_preview:
+        try:
+            OracleConfig.from_env()
+        except Exception as exc:
+            print(f"ERRO de configuracao: {exc}", file=sys.stderr)
+            return 1
 
     host = os.environ.get("APP_HOST", "127.0.0.1")
     port = int(os.environ.get("APP_PORT", "8080"))
     httpd = ThreadingHTTPServer((host, port), BarbeariaHandler)
     print(f"Barbearia ARQDBA2 Web App rodando em http://{host}:{port}")
+    print(f"Prototipo Booksy-style disponivel em http://{host}:{port}/prototipo")
     print("Pressione Ctrl+C para encerrar.")
     try:
         httpd.serve_forever()
