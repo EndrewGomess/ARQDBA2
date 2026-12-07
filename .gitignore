@@ -13,3 +13,7 @@ Thumbs.db
 # Cliente de validacao Oracle em Python (somente fontes no repositorio)
 __pycache__/
 *.py[cod]
+.venv/
+venv/
+.env
+.env.local

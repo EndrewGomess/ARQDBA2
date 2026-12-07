@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Barbearia ARQDBA2 — Sistema Oracle &amp; PL/SQL</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --surface: #171a21;
+      --surface-2: #1f242e;
+      --border: #2b313d;
+      --text: #eef1f6;
+      --muted: #9aa3b2;
+      --accent: #d4a353;
+      --accent-hover: #e5b869;
+      --green: #2ea043;
+      --blue: #3b82f6;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: linear-gradient(135deg, #d4a353, #8a6220);
+      display: grid; place-items: center; font-weight: 800; color: #111;
+      font-size: 18px;
+    }
+    .brand h1 { font-size: 18px; font-weight: 700; letter-spacing: 0.2px; }
+    .brand p { font-size: 12px; color: var(--muted); }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 999px; font-size: 12px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+    .dot.err { background: var(--red); }
+
+    main { max-width: 1280px; margin: 0 auto; padding: 20px 24px 60px; }
+
+    .kpis {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px; margin-bottom: 20px;
+    }
+    .kpi {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px 18px;
+    }
+    .kpi .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .kpi .value { font-size: 24px; font-weight: 700; margin-top: 4px; color: var(--accent); }
+
+    .console-banner {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-left: 4px solid var(--accent); border-radius: var(--radius);
+      padding: 12px 16px; margin-bottom: 18px; font-size: 13px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .console-banner.ok { border-left-color: var(--green); }
+    .console-banner.err { border-left-color: var(--red); background: #261619; }
+    .console-banner code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+
+    .tabs {
+      display: flex; flex-wrap: wrap; gap: 8px;
+      border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 18px;
+    }
+    .tab-btn {
+      background: var(--surface); color: var(--muted); border: 1px solid var(--border);
+      padding: 8px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600;
+      transition: all 0.15s;
+    }
+    .tab-btn:hover { color: var(--text); border-color: var(--accent); }
+    .tab-btn.active { background: var(--accent); color: #111; border-color: var(--accent); }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 18px; margin-bottom: 18px;
+    }
+    .card h2 { font-size: 16px; margin-bottom: 6px; }
+    .card .sub { font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    input, select, textarea {
+      width: 100%; background: var(--surface-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 7px; padding: 9px 11px; font-size: 13px;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--accent); }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+
+    .btn {
+      background: var(--accent); color: #111; border: none; border-radius: 7px;
+      padding: 8px 14px; font-size: 13px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn:hover { background: var(--accent-hover); }
+    .btn-sec { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-sec:hover { border-color: var(--accent); background: #262c38; }
+    .btn-danger { background: #3b191d; color: #fca5a5; border: 1px solid #7f1d1d; }
+    .btn-danger:hover { background: #522026; }
+    .btn-green { background: #183a24; color: #86efac; border: 1px solid #166534; }
+    .btn-green:hover { background: #1f4c2e; }
+    .btn-sm { padding: 5px 9px; font-size: 12px; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 10px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; }
+    tr:hover td { background: rgba(255, 255, 255, 0.02); }
+
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    }
+    .badge-AGENDADO { background: rgba(59, 130, 246, 0.16); color: #93c5fd; }
+    .badge-EM_ANDAMENTO { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
+    .badge-CONCLUIDO { background: rgba(46, 160, 67, 0.18); color: #86efac; }
+    .badge-CANCELADO { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
+
+    .services-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px;
+      margin-top: 6px;
+    }
+    .srv-opt {
+      display: flex; align-items: flex-start; gap: 9px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px; cursor: pointer;
+    }
+    .srv-opt input { width: auto; margin-top: 3px; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65);
+      display: none; place-items: center; padding: 20px; z-index: 50;
+    }
+    .modal-backdrop.open { display: grid; }
+    .modal {
+      width: 100%; max-width: 460px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 12px; padding: 20px;
+    }
+    .modal h3 { font-size: 16px; margin-bottom: 12px; }
+    .actions-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .muted { color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-icon">B2</div>
+      <div>
+        <h1>Barbearia ARQDBA2 — Painel Integrado Oracle &amp; PL/SQL</h1>
+        <p>IFSP Câmpus Araraquara · Tecnologia em Sistemas para Internet · Endrew, Iago &amp; Felipe</p>
+      </div>
+    </div>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <div class="status-pill" id="conn-pill">
+        <span class="dot" id="conn-dot"></span>
+        <span id="conn-text">Conectando ao Oracle...</span>
+      </div>
+      <button class="btn btn-sec btn-sm" onclick="loadDashboard()">Atualizar</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="kpis">
+      <div class="kpi"><div class="label">Agendamentos Totais</div><div class="value" id="kpi-total">-</div></div>
+      <div class="kpi"><div class="label">Em Aberto / Cadeira</div><div class="value" id="kpi-abertos">-</div></div>
+      <div class="kpi"><div class="label">Atendimentos Concluidos</div><div class="value" id="kpi-concluidos">-</div></div>
+      <div class="kpi"><div class="label">Faturamento Liquido</div><div class="value" id="kpi-fat">-</div></div>
+      <div class="kpi"><div class="label">Registros de Auditoria</div><div class="value" id="kpi-logs">-</div></div>
+    </section>
+
+    <div class="console-banner" id="oracle-console">
+      <div><strong>Console Oracle / PL/SQL:</strong> <span id="console-msg">Pronto. Execute qualquer acao para ver o retorno das procedures, functions e triggers.</span></div>
+      <code id="console-code">IDLE</code>
+    </div>
+
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="agenda">Agenda &amp; OS (VW_AGENDA_DO_DIA)</button>
+      <button class="tab-btn" data-tab="novo">Novo Agendamento (PRC_CRIAR)</button>
+      <button class="tab-btn" data-tab="comissoes">Comissoes &amp; Faturamento</button>
+      <button class="tab-btn" data-tab="consultas">Consultas Analiticas (SQL)</button>
+      <button class="tab-btn" data-tab="auditoria">Auditoria &amp; Erros (Triggers)</button>
+      <button class="tab-btn" data-tab="cadastros">Cadastros</button>
+    </nav>
+
+    <!-- ABA 1: AGENDA -->
+    <section class="panel active" id="tab-agenda">
+      <div class="card">
+        <h2>Ordens de Servico e Agenda (VW_AGENDA_DO_DIA)</h2>
+        <p class="sub">Acompanhamento em tempo real com chamadas a <code>PKG_BARBEARIA.PRC_INICIAR_ATENDIMENTO</code>, <code>PRC_CONCLUIR_ATENDIMENTO</code>, <code>PKG_BARBEARIA.PRC_CANCELAR_ATENDIMENTO</code> e <code>FNC_CALCULAR_TOTAL_AGENDAMENTO</code>.</p>
+        <div class="toolbar">
+          <div style="min-width:170px;">
+            <select id="filtro-status" onchange="renderAgenda()">
+              <option value="">Todos os status</option>
+              <option value="AGENDADO">AGENDADO</option>
+              <option value="EM_ANDAMENTO">EM_ANDAMENTO</option>
+              <option value="CONCLUIDO">CONCLUIDO</option>
+              <option value="CANCELADO">CANCELADO</option>
+            </select>
+          </div>
+          <div style="min-width:210px;">
+            <select id="filtro-barbeiro" onchange="renderAgenda()">
+              <option value="">Todos os barbeiros</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Data / Horario</th>
+                <th>Cliente</th>
+                <th>Barbeiro</th>
+                <th>Servicos</th>
+                <th>Previsto</th>
+                <th>Pago</th>
+                <th>Status</th>
+                <th>Acoes PL/SQL</th>
+              </tr>
+            </thead>
+            <tbody id="agenda-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 2: NOVO AGENDAMENTO -->
+    <section class="panel" id="tab-novo">
+      <div class="card">
+        <h2>Criar Agendamento (PRC_CRIAR_AGENDAMENTO)</h2>
+        <p class="sub">Reserva o barbeiro com bloqueio <code>SELECT ... FOR UPDATE</code>, congela <code>preco_cobrado</code> na tabela associativa e rejeita sobreposicoes com <code>ORA-20001</code>.</p>
+        <div class="grid-3">
+          <div>
+            <label for="novo-cliente">Cliente</label>
+            <select id="novo-cliente"></select>
+          </div>
+          <div>
+            <label for="novo-barbeiro">Barbeiro (somente ativos na rotina)</label>
+            <select id="novo-barbeiro"></select>
+          </div>
+          <div>
+            <label for="novo-inicio">Data e Hora de Inicio</label>
+            <input type="datetime-local" id="novo-inicio" value="2026-12-07T14:00" />
+          </div>
+        </div>
+        <div style="margin-top:14px;">
+          <label>Servicos Disponiveis (multipla escolha via SYS.ODCINUMBERLIST)</label>
+          <div class="services-grid" id="novo-servicos"></div>
+          <p class="muted" id="novo-preview" style="margin-top:8px;">Selecione um ou mais servicos para calcular duracao e valor previsto.</p>
+        </div>
+        <div style="margin-top:14px;">
+          <label for="novo-obs">Observacoes</label>
+          <input type="text" id="novo-obs" placeholder="Ex.: Preferencia por maquina 1 nas laterais" />
+        </div>
+        <div style="margin-top:16px; display:flex; flex-wrap:wrap; gap:10px;">
+          <button class="btn" onclick="criarAgendamento(false)">Agendar no Oracle (COMMIT)</button>
+          <button class="btn btn-danger" onclick="simularConflito()">Simular Conflito de Horario (-20001)</button>
+          <button class="btn btn-sec" onclick="testarSemServicos()">Testar Colecao Vazia (-20006)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 3: COMISSOES & FATURAMENTO -->
+    <section class="panel" id="tab-comissoes">
+      <div class="card">
+        <h2>Calculadora de Comissao Mensal (FNC_CALCULAR_COMISSAO_BARBEIRO)</h2>
+        <p class="sub">Executa a function no Oracle usando cursor explicito sobre pagamentos liquidos de atendimentos concluidos.</p>
+        <div class="grid-3" style="align-items:end;">
+          <div>
+            <label for="com-barbeiro">Barbeiro</label>
+            <select id="com-barbeiro"></select>
+          </div>
+          <div>
+            <label for="com-mes">Mes (1..12)</label>
+            <input type="number" id="com-mes" value="11" min="1" max="15" />
+          </div>
+          <div>
+            <label for="com-ano">Ano</label>
+            <input type="number" id="com-ano" value="2026" min="2000" max="2100" />
+          </div>
+        </div>
+        <div style="margin-top:12px; display:flex; gap:12px; align-items:center; flex-wrap:wrap;">
+          <button class="btn" onclick="calcularComissao()">Calcular Comissao no Oracle</button>
+          <span id="com-resultado" style="font-size:15px; font-weight:700; color:var(--accent);"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Faturamento Mensal por Barbeiro (VW_FATURAMENTO_MENSAL_BARBEIRO)</h2>
+        <p class="sub">View consolidada com <code>LEFT OUTER JOIN</code> preservando barbeiros sem movimento no periodo.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Barbeiro</th>
+                <th>Ativo</th>
+                <th>% Comissao</th>
+                <th>Competencia</th>
+                <th>Qtd Pagos</th>
+                <th>Bruto</th>
+                <th>Descontos</th>
+                <th>Liquido</th>
+                <th>Comissao</th>
+              </tr>
+            </thead>
+            <tbody id="fat-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 4: CONSULTAS ANALITICAS -->
+    <section class="panel" id="tab-consultas">
+      <div class="card">
+        <h2>Consultas SQL Complexas (03_consultas_views.sql)</h2>
+        <p class="sub">Selecione uma consulta para executa-la ao vivo no Oracle Database.</p>
+        <div class="toolbar" id="consultas-buttons"></div>
+        <div id="consulta-meta" class="muted" style="margin-bottom:10px;"></div>
+        <div class="table-wrap">
+          <table>
+            <thead id="consulta-head"></thead>
+            <tbody id="consulta-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 5: AUDITORIA -->
+    <section class="panel" id="tab-auditoria">
+      <div class="card">
+        <h2>Trilha de Auditoria e Log de Erros (TB_LOG_AUDITORIA)</h2>
+        <p class="sub">Alimentada automaticamente pelas triggers DML <code>TRG_AUDITORIA_AGENDAMENTO</code> e <code>TRG_AUDITORIA_PAGAMENTO</code> e pelo procedimento autonomo <code>PKG_BARBEARIA.PRC_REGISTRAR_ERRO_LOG</code>.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ID Log</th>
+                <th>Tabela / Origem</th>
+                <th>Operacao</th>
+                <th>Usuario Oracle</th>
+                <th>Data / Hora</th>
+                <th>Detalhes</th>
+              </tr>
+            </thead>
+            <tbody id="logs-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 6: CADASTROS -->
+    <section class="panel" id="tab-cadastros">
+      <div class="card">
+        <h2>Novo Cliente (TB_CLIENTE)</h2>
+        <p class="sub">Cadastro rapido com validacao de <code>UNIQUE</code> em telefone, e-mail e CPF.</p>
+        <div class="grid-2">
+          <div><label>Nome *</label><input type="text" id="cli-nome" placeholder="Ex.: Lucas Andrade" /></div>
+          <div><label>Telefone *</label><input type="text" id="cli-tel" placeholder="16991234567" /></div>
+          <div><label>E-mail</label><input type="email" id="cli-email" placeholder="lucas@exemplo.com" /></div>
+          <div><label>CPF</label><input type="text" id="cli-cpf" placeholder="000.000.000-00" /></div>
+        </div>
+        <div style="margin-top:12px;">
+          <button class="btn" onclick="cadastrarCliente()">Salvar Cliente</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Barbeiros (TB_BARBEIRO)</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>ID</th><th>Nome</th><th>Comissao</th><th>Ativo</th></tr></thead>
+              <tbody id="barbeiros-body"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Servicos (TB_SERVICO)</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>ID</th><th>Categoria</th><th>Servico</th><th>Preco</th><th>Min</th><th>Ativo</th></tr></thead>
+              <tbody id="servicos-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL CONCLUIR ATENDIMENTO -->
+  <div class="modal-backdrop" id="modal-concluir">
+    <div class="modal">
+      <h3>Concluir &amp; Quitar Atendimento #<span id="m-id"></span></h3>
+      <p class="muted" id="m-resumo" style="margin-bottom:12px;"></p>
+      <div style="margin-bottom:12px;">
+        <label for="m-desconto">Desconto (R$)</label>
+        <input type="number" step="0.01" id="m-desconto" value="0" />
+      </div>
+      <div style="margin-bottom:16px;">
+        <label for="m-forma">Forma de Pagamento</label>
+        <select id="m-forma">
+          <option value="PIX">PIX</option>
+          <option value="DINHEIRO">DINHEIRO</option>
+          <option value="CARTAO_DEBITO">CARTAO_DEBITO</option>
+          <option value="CARTAO_CREDITO">CARTAO_CREDITO</option>
+        </select>
+      </div>
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button class="btn btn-sec" onclick="fecharModal()">Cancelar</button>
+        <button class="btn" onclick="confirmarConclusao()">Confirmar Pagamento (PRC_CONCLUIR)</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let STATE = { agenda: [], clientes: [], barbeiros: [], servicos: [], faturamento: [], logs: [], consultas: [] };
+    let modalAgendamentoId = null;
+
+    function fmtMoney(v) {
+      if (v === null || v === undefined) return '-';
+      return 'R$ ' + Number(v).toFixed(2).replace('.', ',');
+    }
+
+    function setConsole(ok, msg, code) {
+      const box = document.getElementById('oracle-console');
+      box.className = 'console-banner ' + (ok ? 'ok' : 'err');
+      document.getElementById('console-msg').textContent = msg;
+      document.getElementById('console-code').textContent = code || (ok ? 'OK' : 'ERRO');
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    async function api(url, options) {
+      const res = await fetch(url, options);
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        const detail = data.ora_code ? `${data.ora_code}: ${data.error}` : (data.error || 'Erro desconhecido');
+        setConsole(false, detail + (data.id_log ? ` (registrado em TB_LOG_AUDITORIA #${data.id_log})` : ''), data.ora_code || 'ERRO');
+        throw new Error(detail);
+      }
+      return data;
+    }
+
+    async function loadHealth() {
+      try {
+        const h = await api('/api/health');
+        document.getElementById('conn-dot').className = 'dot';
+        document.getElementById('conn-text').textContent = `Oracle ${h.oracle_version} · Schema ${h.schema} (${h.valid_objects} obj VALID)`;
+      } catch (e) {
+        document.getElementById('conn-dot').className = 'dot err';
+        document.getElementById('conn-text').textContent = 'Falha na conexao Oracle';
+      }
+    }
+
+    async function loadDashboard() {
+      await loadHealth();
+      try {
+        const d = await api('/api/dashboard');
+        STATE = d;
+        document.getElementById('kpi-total').textContent = d.kpis.total_agendamentos;
+        document.getElementById('kpi-abertos').textContent = d.kpis.agendamentos_abertos;
+        document.getElementById('kpi-concluidos').textContent = d.kpis.agendamentos_concluidos;
+        document.getElementById('kpi-fat').textContent = fmtMoney(d.kpis.faturamento_liquido);
+        document.getElementById('kpi-logs').textContent = d.kpis.total_logs;
+
+        populateSelects();
+        renderAgenda();
+        renderFaturamento();
+        renderLogs();
+        renderCadastros();
+        renderConsultasButtons();
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function populateSelects() {
+      const fBarb = document.getElementById('filtro-barbeiro');
+      const prevF = fBarb.value;
+      fBarb.innerHTML = '<option value="">Todos os barbeiros</option>' +
+        STATE.barbeiros.map(b => `<option value="${b.id_barbeiro}">${b.nome}</option>`).join('');
+      fBarb.value = prevF;
+
+      document.getElementById('novo-cliente').innerHTML = STATE.clientes
+        .map(c => `<option value="${c.id_cliente}">${c.nome} (${c.telefone})</option>`).join('');
+
+      document.getElementById('novo-barbeiro').innerHTML = STATE.barbeiros
+        .map(b => `<option value="${b.id_barbeiro}">${b.nome} ${b.ativo === 'N' ? '[INATIVO]' : ''}</option>`).join('');
+
+      document.getElementById('com-barbeiro').innerHTML = STATE.barbeiros
+        .map(b => `<option value="${b.id_barbeiro}">${b.nome} (${b.percentual_comissao}%)</option>`).join('');
+
+      document.getElementById('novo-servicos').innerHTML = STATE.servicos.map(s => `
+        <label class="srv-opt">
+          <input type="checkbox" class="srv-chk" value="${s.id_servico}" data-preco="${s.preco}" data-min="${s.duracao_minutos}" onchange="updatePreview()">
+          <div>
+            <div style="font-weight:600; font-size:13px;">${s.nome} ${s.ativo === 'N' ? '<span style="color:#fca5a5;">(Inativo)</span>' : ''}</div>
+            <div class="muted">${s.categoria} · ${fmtMoney(s.preco)} · ${s.duracao_minutos} min</div>
+          </div>
+        </label>
+      `).join('');
+      updatePreview();
+    }
+
+    function updatePreview() {
+      let total = 0, min = 0, count = 0;
+      document.querySelectorAll('.srv-chk:checked').forEach(ch => {
+        total += Number(ch.dataset.preco);
+        min += Number(ch.dataset.min);
+        count++;
+      });
+      document.getElementById('novo-preview').textContent = count
+        ? `${count} servico(s) selecionado(s) · Duracao estimada: ${min} min · Valor previsto: ${fmtMoney(total)}`
+        : 'Selecione um ou mais servicos para calcular duracao e valor previsto.';
+    }
+
+    function renderAgenda() {
+      const st = document.getElementById('filtro-status').value;
+      const bb = document.getElementById('filtro-barbeiro').value;
+      const rows = STATE.agenda.filter(a => (!st || a.status === st) && (!bb || String(a.id_barbeiro) === bb));
+
+      document.getElementById('agenda-body').innerHTML = rows.map(a => {
+        const aberto = a.status === 'AGENDADO' || a.status === 'EM_ANDAMENTO';
+        return `
+          <tr>
+            <td><strong>#${a.id_agendamento}</strong></td>
+            <td>${a.data_formatada}<br><span class="muted">${a.hora_inicio} - ${a.hora_fim} (${a.duracao_minutos}m)</span></td>
+            <td>${a.cliente_nome}<br><span class="muted">${a.cliente_telefone}</span></td>
+            <td>${a.barbeiro_nome}</td>
+            <td>${a.servicos_resumo || '-'}</td>
+            <td>${fmtMoney(a.valor_previsto)}</td>
+            <td>${a.valor_pago !== null ? `${fmtMoney(a.valor_pago)}<br><span class="muted">${a.forma_pagamento}</span>` : '-'}</td>
+            <td><span class="badge badge-${a.status}">${a.status}</span></td>
+            <td>
+              <div class="actions-row">
+                <button class="btn btn-sec btn-sm" onclick="verTotal(${a.id_agendamento})">Total (FNC)</button>
+                ${a.status === 'AGENDADO' ? `<button class="btn btn-sec btn-sm" onclick="iniciar(${a.id_agendamento})">Iniciar</button>` : ''}
+                ${aberto ? `<button class="btn btn-green btn-sm" onclick="abrirConcluir(${a.id_agendamento}, '${a.cliente_nome.replace(/'/g, '')}', ${a.valor_previsto})">Concluir</button>` : ''}
+                ${aberto ? `<button class="btn btn-danger btn-sm" onclick="cancelar(${a.id_agendamento})">Cancelar</button>` : ''}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function verTotal(id) {
+      try {
+        const d = await api(`/api/total-agendamento?id=${id}`);
+        setConsole(true, `FNC_CALCULAR_TOTAL_AGENDAMENTO(${id}) retornou ${fmtMoney(d.total)} (soma de preco_cobrado historico).`, 'FUNCTION OK');
+      } catch (e) {}
+    }
+
+    async function iniciar(id) {
+      try {
+        const d = await api('/api/agendamentos/iniciar', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ id_agendamento: id })
+        });
+        setConsole(true, d.mensagem, 'COMMIT');
+        await loadDashboard();
+      } catch (e) { await loadDashboard(); }
+    }
+
+    async function cancelar(id) {
+      const motivo = prompt('Motivo do cancelamento (opcional):', 'Solicitado pelo cliente');
+      if (motivo === null) return;
+      try {
+        const d = await api('/api/agendamentos/cancelar', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ id_agendamento: id, motivo })
+        });
+        setConsole(true, d.mensagem, 'COMMIT');
+        await loadDashboard();
+      } catch (e) { await loadDashboard(); }
+    }
+
+    function abrirConcluir(id, cliente, previsto) {
+      modalAgendamentoId = id;
+      document.getElementById('m-id').textContent = id;
+      document.getElementById('m-resumo').textContent = `Cliente: ${cliente} · Valor bruto calculado: ${fmtMoney(previsto)}`;
+      document.getElementById('m-desconto').value = '0';
+      document.getElementById('modal-concluir').classList.add('open');
+    }
+
+    function fecharModal() {
+      document.getElementById('modal-concluir').classList.remove('open');
+    }
+
+    async function confirmarConclusao() {
+      const desconto = Number(document.getElementById('m-desconto').value || 0);
+      const forma = document.getElementById('m-forma').value;
+      try {
+        const d = await api('/api/agendamentos/concluir', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ id_agendamento: modalAgendamentoId, desconto, forma_pagamento: forma })
+        });
+        fecharModal();
+        setConsole(true, d.mensagem, 'COMMIT');
+        await loadDashboard();
+      } catch (e) {
+        await loadDashboard();
+      }
+    }
+
+    async function criarAgendamento() {
+      const id_cliente = Number(document.getElementById('novo-cliente').value);
+      const id_barbeiro = Number(document.getElementById('novo-barbeiro').value);
+      const inicio = document.getElementById('novo-inicio').value;
+      const observacoes = document.getElementById('novo-obs').value;
+      const servicos = Array.from(document.querySelectorAll('.srv-chk:checked')).map(c => Number(c.value));
+      try {
+        const d = await api('/api/agendamentos', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ id_cliente, id_barbeiro, inicio, servicos, observacoes })
+        });
+        setConsole(true, d.mensagem, `ID=${d.id_agendamento}`);
+        await loadDashboard();
+      } catch (e) { await loadDashboard(); }
+    }
+
+    async function simularConflito() {
+      const id_barbeiro = Number(document.getElementById('novo-barbeiro').value);
+      const ocupado = STATE.agenda.find(a => a.id_barbeiro === id_barbeiro && a.status !== 'CANCELADO');
+      if (!ocupado) {
+        setConsole(false, 'Nenhum agendamento ativo encontrado para este barbeiro simular colisao.', 'AVISO');
+        return;
+      }
+      const [dd, mm, yyyy] = ocupado.data_formatada.split('/');
+      const iso = `${yyyy}-${mm}-${dd}T${ocupado.hora_inicio}`;
+      document.getElementById('novo-inicio').value = iso;
+      const firstSrv = STATE.servicos.find(s => s.ativo === 'S');
+      if (firstSrv) {
+        document.querySelectorAll('.srv-chk').forEach(ch => { ch.checked = Number(ch.value) === firstSrv.id_servico; });
+        updatePreview();
+      }
+      await criarAgendamento();
+    }
+
+    async function testarSemServicos() {
+      document.querySelectorAll('.srv-chk').forEach(ch => { ch.checked = false; });
+      updatePreview();
+      await criarAgendamento();
+    }
+
+    async function calcularComissao() {
+      const id_b = document.getElementById('com-barbeiro').value;
+      const mes = document.getElementById('com-mes').value;
+      const ano = document.getElementById('com-ano').value;
+      try {
+        const d = await api(`/api/comissao?id_barbeiro=${id_b}&mes=${mes}&ano=${ano}`);
+        document.getElementById('com-resultado').textContent = `Comissao calculada: ${fmtMoney(d.comissao)}`;
+        setConsole(true, `FNC_CALCULAR_COMISSAO_BARBEIRO(${id_b}, ${mes}, ${ano}) = ${fmtMoney(d.comissao)}`, 'FUNCTION OK');
+      } catch (e) {
+        document.getElementById('com-resultado').textContent = 'Erro Oracle (ver console acima)';
+        await loadDashboard();
+      }
+    }
+
+    function renderFaturamento() {
+      document.getElementById('fat-body').innerHTML = STATE.faturamento.map(f => `
+        <tr>
+          <td><strong>${f.barbeiro_nome}</strong></td>
+          <td>${f.ativo}</td>
+          <td>${f.percentual_comissao}%</td>
+          <td>${f.competencia_mes}</td>
+          <td>${f.qtd_atendimentos_pagos}</td>
+          <td>${fmtMoney(f.total_bruto)}</td>
+          <td>${fmtMoney(f.total_descontos)}</td>
+          <td><strong>${fmtMoney(f.total_liquido)}</strong></td>
+          <td style="color:var(--accent); font-weight:700;">${fmtMoney(f.comissao_calculada)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderConsultasButtons() {
+      const box = document.getElementById('consultas-buttons');
+      if (box.children.length > 0) return;
+      box.innerHTML = STATE.consultas.map(q =>
+        `<button class="btn btn-sec btn-sm" onclick="executarConsulta('${q.id}')">${q.titulo}</button>`
+      ).join('');
+      if (STATE.consultas.length > 0) executarConsulta(STATE.consultas[0].id);
+    }
+
+    async function executarConsulta(qid) {
+      try {
+        const d = await api(`/api/consulta?id=${encodeURIComponent(qid)}`);
+        document.getElementById('consulta-meta').textContent = `${d.titulo} — Tecnica: ${d.tecnica} (${d.rows.length} linha(s))`;
+        document.getElementById('consulta-head').innerHTML = '<tr>' + d.columns.map(c => `<th>${c}</th>`).join('') + '</tr>';
+        document.getElementById('consulta-body').innerHTML = d.rows.map(r =>
+          '<tr>' + d.columns.map(c => `<td>${r[c] === null || r[c] === undefined ? '-' : r[c]}</td>`).join('') + '</tr>'
+        ).join('');
+        setConsole(true, `Consulta executada: ${d.titulo}`, `${d.rows.length} LINHAS`);
+      } catch (e) {}
+    }
+
+    function renderLogs() {
+      document.getElementById('logs-body').innerHTML = STATE.logs.map(l => `
+        <tr>
+          <td>#${l.id_log}</td>
+          <td><strong>${l.tabela}</strong></td>
+          <td>${l.operacao}</td>
+          <td>${l.usuario_oracle}</td>
+          <td>${l.data_hora}</td>
+          <td>${l.detalhes || ''}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderCadastros() {
+      document.getElementById('barbeiros-body').innerHTML = STATE.barbeiros.map(b => `
+        <tr><td>#${b.id_barbeiro}</td><td>${b.nome}</td><td>${b.percentual_comissao}%</td><td>${b.ativo}</td></tr>
+      `).join('');
+      document.getElementById('servicos-body').innerHTML = STATE.servicos.map(s => `
+        <tr><td>#${s.id_servico}</td><td>${s.categoria}</td><td>${s.nome}</td><td>${fmtMoney(s.preco)}</td><td>${s.duracao_minutos}</td><td>${s.ativo}</td></tr>
+      `).join('');
+    }
+
+    async function cadastrarCliente() {
+      const payload = {
+        nome: document.getElementById('cli-nome').value,
+        telefone: document.getElementById('cli-tel').value,
+        email: document.getElementById('cli-email').value,
+        cpf: document.getElementById('cli-cpf').value
+      };
+      try {
+        const d = await api('/api/clientes', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(payload)
+        });
+        setConsole(true, d.mensagem, `CLIENTE #${d.id_cliente}`);
+        document.getElementById('cli-nome').value = '';
+        document.getElementById('cli-tel').value = '';
+        document.getElementById('cli-email').value = '';
+        document.getElementById('cli-cpf').value = '';
+        await loadDashboard();
+      } catch (e) { await loadDashboard(); }
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>
