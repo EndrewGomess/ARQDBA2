@@ -27,6 +27,22 @@ const BARBER_MEDIA = [
   },
 ];
 
+const SERVICE_IMAGES = {
+  "Corte tradicional": "/static/img/barber_classic_cut.jpg",
+  "Corte degrade": "/static/img/barber_fade_cut.jpg",
+  "Barba completa": "/static/img/barber_beard_trim.jpg",
+  "Sobrancelha": "/static/img/barber_grooming_care.jpg",
+  "Hidratacao": "/static/img/barber_grooming_care.jpg",
+  "Acabamento": "/static/img/barber_tools_heritage.jpg",
+  "Coloracao descontinuada": "/static/img/barber_shop_interior.jpg",
+};
+
+const QUICK_SLOTS = ["09:00", "10:00", "11:00", "14:00", "15:00", "16:00", "17:00", "18:00"];
+const MONTH_NAMES = [
+  "Janeiro", "Fevereiro", "Marco", "Abril", "Maio", "Junho",
+  "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
+];
+
 const REPORT_QUERIES_META = [
   { id: "q1_faturamento_pagamento", titulo: "1. Faturamento por Barbeiro e Pagamento" },
   { id: "q2_desempenho_servicos", titulo: "2. Desempenho dos Servicos" },
@@ -56,8 +72,29 @@ let APP = {
     expandedBarbers: new Set(),
     concluirId: null,
     currentQueryId: "q1_faturamento_pagamento",
+    calYear: 2026,
+    calMonth: 11, // 0-indexed: 11 = Dezembro 2026
+    selectedDateIso: "2026-12-08",
   },
 };
+
+function getServiceImage(serviceName, categoryName) {
+  if (SERVICE_IMAGES[serviceName]) return SERVICE_IMAGES[serviceName];
+  if (categoryName === "Barba") return "/static/img/barber_beard_trim.jpg";
+  if (categoryName === "Cuidados") return "/static/img/barber_grooming_care.jpg";
+  return "/static/img/barber_classic_cut.jpg";
+}
+
+function getSessionImage(ag) {
+  const resumo = (ag.servicos_resumo || "").toLowerCase();
+  if (resumo.includes("barba")) return "/static/img/barber_beard_trim.jpg";
+  if (resumo.includes("degrade")) return "/static/img/barber_fade_cut.jpg";
+  if (resumo.includes("hidratacao") || resumo.includes("sobrancelha")) return "/static/img/barber_grooming_care.jpg";
+  if (resumo.includes("acabamento")) return "/static/img/barber_tools_heritage.jpg";
+  if (resumo.includes("corte tradicional")) return "/static/img/barber_classic_cut.jpg";
+  const bIdx = Math.max(0, (ag.id_barbeiro || 1) - 1);
+  return BARBER_MEDIA[bIdx % BARBER_MEDIA.length].img;
+}
 
 // ==================== SIMULADOR LOCAL (QUANDO BANCO OFFLINE) ====================
 const DEMO = (() => {
@@ -68,7 +105,7 @@ const DEMO = (() => {
     id_cliente: idx + 1,
     nome,
     telefone: `169900000${String(idx + 1).padStart(2, "0")}`,
-    email: `cliente${String(idx + 1).padStart(2, "0")}@barbearia.com`,
+    email: `cliente${String(idx + 1).padStart(2, "0")}@hostbarber.com`,
     cpf: null,
   }));
 
@@ -89,18 +126,23 @@ const DEMO = (() => {
     { id_servico: 7, nome: "Coloracao descontinuada", categoria: "Cabelo", preco: 80, duracao_minutos: 60, ativo: "N" },
   ];
 
-  const mkDate = (day, hour) => new Date(2026, 10, day, hour, 0, 0);
+  const mkDate = (monthIdx, day, hour) => new Date(2026, monthIdx, day, hour, 0, 0);
   const seed = [
-    [1, 1, mkDate(29, 9), [1, 3], "CONCLUIDO", 5, "PIX"],
-    [2, 2, mkDate(29, 10), [2, 4], "CONCLUIDO", 0, "DINHEIRO"],
-    [3, 3, mkDate(29, 11), [1, 5], "CONCLUIDO", 5, "CARTAO_DEBITO"],
-    [4, 1, mkDate(30, 9), [2, 3], "EM_ANDAMENTO", 0, null],
-    [5, 1, mkDate(30, 10), [1, 4], "AGENDADO", 0, null],
-    [6, 2, mkDate(30, 9), [1, 3], "AGENDADO", 0, null],
-    [7, 3, mkDate(30, 14), [2], "CANCELADO", 0, null],
-    [8, 3, mkDate(30, 14), [1, 4], "AGENDADO", 0, null],
-    [9, 2, mkDate(30, 11), [6], "CANCELADO", 0, null],
-    [10, 3, mkDate(30, 15), [5, 6], "AGENDADO", 0, null],
+    [1, 1, mkDate(10, 29, 9), [1, 3], "CONCLUIDO", 5, "PIX"],
+    [2, 2, mkDate(10, 29, 10), [2, 4], "CONCLUIDO", 0, "DINHEIRO"],
+    [3, 3, mkDate(10, 29, 11), [1, 5], "CONCLUIDO", 5, "CARTAO_DEBITO"],
+    [4, 1, mkDate(10, 30, 9), [2, 3], "EM_ANDAMENTO", 0, null],
+    [5, 1, mkDate(10, 30, 10), [1, 4], "AGENDADO", 0, null],
+    [6, 2, mkDate(10, 30, 9), [1, 3], "AGENDADO", 0, null],
+    [7, 3, mkDate(10, 30, 14), [2], "CANCELADO", 0, null],
+    [8, 3, mkDate(10, 30, 14), [1, 4], "AGENDADO", 0, null],
+    [9, 2, mkDate(10, 30, 11), [6], "CANCELADO", 0, null],
+    [10, 3, mkDate(10, 30, 15), [5, 6], "AGENDADO", 0, null],
+    // Dias posteriores em Dezembro/2026 para consulta no calendario
+    [1, 1, mkDate(11, 8, 10), [2, 3], "AGENDADO", 0, null],
+    [3, 2, mkDate(11, 8, 15), [1, 5], "AGENDADO", 0, null],
+    [6, 3, mkDate(11, 10, 14), [3, 4], "AGENDADO", 0, null],
+    [9, 1, mkDate(11, 12, 11), [1], "AGENDADO", 0, null],
   ];
 
   const srvMap = Object.fromEntries(servicos.map((s) => [s.id_servico, s]));
@@ -311,7 +353,7 @@ const DEMO = (() => {
       }
       addLog("Agendamento", "INSERT", `Reserva #${id_agendamento} confirmada para ${fmtDate(startDt)} as ${fmtTime(startDt)}.`);
       const total = this.totalAgendamento(id_agendamento);
-      return { ok: true, id_agendamento, total, mensagem: `Reserva #${id_agendamento} confirmada com sucesso! Valor total: ${fmtMoney(total)}.` };
+      return { ok: true, id_agendamento, total, inicio: startDt };
     },
 
     iniciar(id) {
@@ -320,7 +362,7 @@ const DEMO = (() => {
       if (ag.status !== "AGENDADO") fail("Somente agendamentos confirmados podem ser iniciados.", "Atendimento");
       ag.status = "EM_ANDAMENTO";
       addLog("Agendamento", "UPDATE", `Atendimento #${id} iniciado (em atendimento).`);
-      return { ok: true, mensagem: `Atendimento #${id} iniciado.` };
+      return { ok: true };
     },
 
     cancelar(id, motivo) {
@@ -332,7 +374,7 @@ const DEMO = (() => {
       ag.status = "CANCELADO";
       if (motivo) ag.observacoes = `${ag.observacoes ? ag.observacoes + " | " : ""}Cancelado: ${motivo}`.slice(0, 255);
       addLog("Agendamento", "UPDATE", `Atendimento #${id} cancelado.`);
-      return { ok: true, mensagem: `Atendimento #${id} cancelado.` };
+      return { ok: true };
     },
 
     concluir(id, desconto, forma) {
@@ -350,7 +392,7 @@ const DEMO = (() => {
       pagamentos.push({ id_pagamento: pid, id_agendamento: id, valor_bruto: bruto, valor_desconto: desc, valor_pago: pago, forma_pagamento: f, data_pagamento: new Date() });
       ag.status = "CONCLUIDO";
       addLog("Pagamento", "INSERT", `Pagamento #${pid} recebido para atendimento #${id}: ${fmtMoney(pago)} (${f}).`);
-      return { ok: true, valor_pago: pago, mensagem: `Atendimento #${id} finalizado! Pagamento confirmado: ${fmtMoney(pago)} (${f}).` };
+      return { ok: true, valor_pago: pago };
     },
 
     cadastrarCliente({ nome, telefone, email, cpf }) {
@@ -364,7 +406,7 @@ const DEMO = (() => {
       if (c && clientes.some((x) => x.cpf === c)) fail("Ja existe um cliente cadastrado com este CPF.", "Clientes");
       const id_cliente = Math.max(...clientes.map((x) => x.id_cliente)) + 1;
       clientes.push({ id_cliente, nome: n, telefone: t, email: e, cpf: c });
-      return { ok: true, id_cliente, mensagem: `Cliente "${n}" cadastrado com sucesso.` };
+      return { ok: true, id_cliente };
     },
 
     consulta(qid) {
@@ -467,6 +509,18 @@ function fmtMoney(v) {
   return "R$ " + Number(v).toFixed(2).replace(".", ",");
 }
 
+function brDateToIso(brDate) {
+  const parts = (brDate || "").split("/");
+  if (parts.length !== 3) return "";
+  return `${parts[2]}-${parts[1]}-${parts[0]}`;
+}
+
+function isoDateToBr(iso) {
+  const parts = (iso || "").split("-");
+  if (parts.length !== 3) return iso;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
 function showToast(ok, msg) {
   const el = document.getElementById("proto-console");
   el.className = "oracle-console visible " + (ok ? "ok" : "err");
@@ -501,7 +555,7 @@ async function initApp() {
   } catch (_) {
     APP.oracleOnline = false;
     document.getElementById("proto-conn-dot").className = "conn-dot demo";
-    document.getElementById("proto-conn-text").textContent = "Atendimento Online";
+    document.getElementById("proto-conn-text").textContent = "HostBarber Online";
   }
   await refreshDashboard();
 }
@@ -519,6 +573,8 @@ async function refreshDashboard() {
   }
   populateSelects();
   renderVitrine();
+  renderPendingCards();
+  renderCalendar();
   renderAgendaTable();
   renderFaturamento();
   renderLogs();
@@ -599,13 +655,12 @@ function toggleExpandBarber(id) {
   renderVitrine();
 }
 
-// ==================== VITRINE ====================
+// ==================== VITRINE HOSTBARBER ====================
 function getBarberMedia(index) {
   return BARBER_MEDIA[index % BARBER_MEDIA.length];
 }
 
 function renderVitrine() {
-  const query = (document.getElementById("search-service-input").value || "").trim().toLowerCase();
   const sortMode = document.getElementById("sort-barbers").value;
 
   let barbers = APP.state.barbeiros.map((b, idx) => ({ ...b, media: getBarberMedia(idx) }));
@@ -643,8 +698,8 @@ function renderVitrine() {
               <span class="rev-count">(${b.media.avaliacoes} avaliacoes)</span>
             </div>
             <div class="featured-name">${b.nome}</div>
-            <div class="featured-meta">Araraquara · ${b.media.especialidade}</div>
-            <div class="rec-tag">&#128077; Destaque em Araraquara</div>
+            <div class="featured-meta">HostBarber · ${b.media.especialidade}</div>
+            <div class="rec-tag">&#128077; Profissional da Casa</div>
           </div>
         </article>
       `;
@@ -657,30 +712,16 @@ function renderVitrine() {
 
   const filteredServices = APP.state.servicos.filter((s) => {
     if (APP.ui.category !== "TODAS" && s.categoria !== APP.ui.category) return false;
-    if (query) {
-      const hitSrv = `${s.nome} ${s.categoria}`.toLowerCase().includes(query);
-      const hitAnyBarber = listedBarbers.some((b) => b.nome.toLowerCase().includes(query));
-      return hitSrv || hitAnyBarber;
-    }
     return true;
   });
 
   const listingsEl = document.getElementById("barber-listings");
-  const finalBarbers = query
-    ? listedBarbers.filter(
-        (b) =>
-          b.nome.toLowerCase().includes(query) ||
-          b.media.especialidade.toLowerCase().includes(query) ||
-          filteredServices.length > 0
-      )
-    : listedBarbers;
-
-  if (!finalBarbers.length || !filteredServices.length) {
+  if (!listedBarbers.length || !filteredServices.length) {
     listingsEl.innerHTML = `<div class="card-box" style="margin-top:16px;">Nenhum profissional ou servico encontrado para os filtros atuais.</div>`;
     return;
   }
 
-  listingsEl.innerHTML = finalBarbers
+  listingsEl.innerHTML = listedBarbers
     .map((b) => {
       const expanded = APP.ui.expandedBarbers.has(b.id_barbeiro);
       const visibleServices = expanded ? filteredServices : filteredServices.slice(0, 4);
@@ -690,11 +731,15 @@ function renderVitrine() {
         .map((s) => {
           const isDisabled = b.ativo === "N" || s.ativo === "N";
           const tag = s.ativo === "N" ? ' <span style="color:var(--red); font-size:11px;">(Indisponivel)</span>' : "";
+          const img = getServiceImage(s.nome, s.categoria);
           return `
             <div class="service-row">
-              <div class="service-row-info">
-                <div class="service-row-name">${s.nome}${tag}</div>
-                <div class="service-row-meta">Categoria: ${s.categoria}</div>
+              <div class="service-row-left">
+                <img class="service-thumb" src="${img}" alt="${s.nome}" />
+                <div class="service-row-info">
+                  <div class="service-row-name">${s.nome}${tag}</div>
+                  <div class="service-row-meta">Categoria: ${s.categoria}</div>
+                </div>
               </div>
               <div class="service-row-actions">
                 <div class="price-block">
@@ -726,15 +771,14 @@ function renderVitrine() {
             <div class="listing-header">
               <div>
                 <h2 class="listing-title">${b.nome} ${b.ativo === "N" ? '<span class="status-badge status-CANCELADO">Indisponivel</span>' : ""}</h2>
-                <div class="listing-sub">Araraquara, SP · ${b.media.especialidade}</div>
-                <div class="booksy-rec-pill">&#128077; Recomendado</div>
+                <div class="listing-sub">HostBarber · ${b.media.especialidade}</div>
               </div>
             </div>
             <div class="service-list">${srvRows}</div>
             ${
               hasMore
                 ? `<button class="expand-services-link" onclick="toggleExpandBarber(${b.id_barbeiro})">
-                     ${expanded ? "Mostrar menos servicos" : `Descubra mais ${filteredServices.length - 4} servico(s) >`}
+                     ${expanded ? "Mostrar menos servicos" : `Ver mais ${filteredServices.length - 4} servico(s) >`}
                    </button>`
                 : ""
             }
@@ -743,6 +787,185 @@ function renderVitrine() {
       `;
     })
     .join("");
+}
+
+// ==================== SESSOES PENDENTES COM IMAGENS ====================
+function buildPendingCardHtml(ag) {
+  const img = getSessionImage(ag);
+  return `
+    <article class="pending-card">
+      <div class="pending-card-media">
+        <img src="${img}" alt="${ag.servicos_resumo || "Atendimento HostBarber"}" />
+        <span class="pending-card-time">${ag.data_formatada} · ${ag.hora_inicio} - ${ag.hora_fim}</span>
+        <span class="status-badge status-${ag.status} pending-card-status">${ag.status}</span>
+      </div>
+      <div class="pending-card-body">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <strong style="font-size:15px;">#${ag.id_agendamento} · ${ag.cliente_nome}</strong>
+          <strong style="color:var(--teal); font-size:14px;">${fmtMoney(ag.valor_previsto)}</strong>
+        </div>
+        <div style="font-size:12px; color:var(--muted);">Barbeiro: <strong style="color:var(--text);">${ag.barbeiro_nome}</strong> · ${ag.duracao_minutos} min</div>
+        <div style="font-size:12px; color:var(--text-secondary);">${ag.servicos_resumo || "-"}</div>
+        <div class="pending-card-actions">
+          ${ag.status === "AGENDADO" ? `<button class="btn-sm" onclick="iniciarOs(${ag.id_agendamento})">Iniciar</button>` : ""}
+          <button class="btn-sm primary" onclick="openConcluirModal(${ag.id_agendamento}, '${ag.cliente_nome.replace(/'/g, "")}', ${ag.valor_previsto})">Concluir</button>
+          <button class="btn-sm danger" onclick="cancelarOs(${ag.id_agendamento})">Cancelar</button>
+        </div>
+      </div>
+    </article>
+  `;
+}
+
+function renderPendingCards() {
+  const pendentes = APP.state.agenda
+    .filter((a) => a.status === "AGENDADO" || a.status === "EM_ANDAMENTO")
+    .sort((a, b) => brDateToIso(a.data_formatada).localeCompare(brDateToIso(b.data_formatada)) || a.hora_inicio.localeCompare(b.hora_inicio));
+
+  const html = pendentes.length
+    ? pendentes.map(buildPendingCardHtml).join("")
+    : '<div class="card-box">Nenhuma sessao pendente no momento.</div>';
+
+  document.getElementById("vitrine-pending-grid").innerHTML = pendentes.slice(0, 6).map(buildPendingCardHtml).join("") || '<div class="card-box">Nenhuma sessao pendente no momento.</div>';
+  document.getElementById("agenda-pending-grid").innerHTML = html;
+}
+
+// ==================== CALENDARIO INTERATIVO (DIAS POSTERIORES & AGENDAMENTO) ====================
+function changeCalendarMonth(delta) {
+  let m = APP.ui.calMonth + delta;
+  let y = APP.ui.calYear;
+  if (m < 0) {
+    m = 11;
+    y -= 1;
+  } else if (m > 11) {
+    m = 0;
+    y += 1;
+  }
+  APP.ui.calYear = y;
+  APP.ui.calMonth = m;
+  renderCalendar();
+}
+
+function goCalendarToday() {
+  APP.ui.calYear = 2026;
+  APP.ui.calMonth = 11;
+  APP.ui.selectedDateIso = "2026-12-07";
+  renderCalendar();
+}
+
+function selectCalendarDay(iso) {
+  APP.ui.selectedDateIso = iso;
+  renderCalendar();
+}
+
+function renderCalendar() {
+  const year = APP.ui.calYear;
+  const month = APP.ui.calMonth;
+  document.getElementById("cal-month-title").textContent = `${MONTH_NAMES[month]} ${year}`;
+
+  const byDate = {};
+  for (const ag of APP.state.agenda) {
+    const iso = brDateToIso(ag.data_formatada);
+    if (!iso) continue;
+    (byDate[iso] = byDate[iso] || []).push(ag);
+  }
+
+  const firstWeekday = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const todayIso = "2026-12-07";
+
+  const cells = [];
+  for (let i = 0; i < firstWeekday; i++) {
+    cells.push('<div class="cal-day empty"></div>');
+  }
+  for (let day = 1; day <= daysInMonth; day++) {
+    const iso = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    const list = (byDate[iso] || []).filter((a) => a.status !== "CANCELADO");
+    const pendingCount = list.filter((a) => a.status === "AGENDADO" || a.status === "EM_ANDAMENTO").length;
+    const doneCount = list.filter((a) => a.status === "CONCLUIDO").length;
+
+    let badge = "";
+    if (pendingCount > 0) {
+      badge = `<span class="cal-day-badge">${pendingCount} pend.</span>`;
+    } else if (doneCount > 0) {
+      badge = `<span class="cal-day-badge done">${doneCount} concl.</span>`;
+    }
+
+    const classes = [
+      "cal-day",
+      iso === todayIso ? "today" : "",
+      iso === APP.ui.selectedDateIso ? "selected" : "",
+    ].filter(Boolean).join(" ");
+
+    cells.push(`
+      <button type="button" class="${classes}" onclick="selectCalendarDay('${iso}')">
+        <span class="cal-day-num">${day}</span>
+        ${badge}
+      </button>
+    `);
+  }
+  document.getElementById("cal-days-grid").innerHTML = cells.join("");
+
+  renderSelectedDayPanel(byDate[APP.ui.selectedDateIso] || []);
+}
+
+function renderSelectedDayPanel(dayAppointments) {
+  const iso = APP.ui.selectedDateIso;
+  const brDate = isoDateToBr(iso);
+  document.getElementById("selected-day-title").textContent = `Agenda de ${brDate}`;
+
+  const activeDayList = dayAppointments
+    .filter((a) => a.status !== "CANCELADO")
+    .sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio));
+
+  document.getElementById("selected-day-sub").textContent = activeDayList.length
+    ? `${activeDayList.length} atendimento(s) marcado(s) para esta data.`
+    : "Dia livre! Clique em um horario rapido abaixo para agendar.";
+
+  document.getElementById("day-quick-slots").innerHTML = QUICK_SLOTS.map(
+    (hhmm) => `<button type="button" class="slot-chip" onclick="openReservaOnSelectedDay('${hhmm}')">+ ${hhmm}</button>`
+  ).join("");
+
+  const container = document.getElementById("selected-day-events");
+  if (!dayAppointments.length) {
+    container.innerHTML = '<div style="padding:14px; border:1px dashed var(--border-strong); border-radius:10px; font-size:13px; color:var(--muted);">Nenhum atendimento agendado para este dia ainda.</div>';
+    return;
+  }
+
+  container.innerHTML = dayAppointments
+    .sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio))
+    .map((ag) => {
+      const img = getSessionImage(ag);
+      const aberto = ag.status === "AGENDADO" || ag.status === "EM_ANDAMENTO";
+      return `
+        <div style="display:flex; gap:12px; align-items:center; padding:10px; border:1px solid var(--border); border-radius:10px; margin-bottom:8px; background:var(--bg-subtle);">
+          <img src="${img}" alt="${ag.servicos_resumo}" style="width:68px; height:52px; border-radius:8px; object-fit:cover; flex-shrink:0;" />
+          <div style="flex:1; min-width:0;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <strong style="font-size:13px;">${ag.hora_inicio} - ${ag.hora_fim}</strong>
+              <span class="status-badge status-${ag.status}">${ag.status}</span>
+            </div>
+            <div style="font-size:13px; font-weight:600; margin-top:2px;">${ag.cliente_nome} · ${ag.barbeiro_nome}</div>
+            <div style="font-size:12px; color:var(--muted);">${ag.servicos_resumo} · ${fmtMoney(ag.valor_previsto)}</div>
+          </div>
+          ${aberto ? `<button class="btn-sm primary" onclick="openConcluirModal(${ag.id_agendamento}, '${ag.cliente_nome.replace(/'/g, "")}', ${ag.valor_previsto})">Concluir</button>` : ""}
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function openReservaOnSelectedDay(timeStr) {
+  const firstActiveBarber = APP.state.barbeiros.find((b) => b.ativo === "S") || APP.state.barbeiros[0];
+  const firstActiveService = APP.state.servicos.find((s) => s.ativo === "S") || APP.state.servicos[0];
+  openReservaModal(
+    firstActiveBarber ? firstActiveBarber.id_barbeiro : 1,
+    firstActiveService ? firstActiveService.id_servico : 1,
+    `${APP.ui.selectedDateIso}T${timeStr}`
+  );
+}
+
+function openQuickReserva() {
+  openReservaOnSelectedDay("14:00");
 }
 
 // ==================== MODAL DE RESERVA ====================
@@ -767,10 +990,9 @@ function populateSelects() {
     .join("");
 }
 
-function openReservaModal(barbeiroId, servicoId) {
+function openReservaModal(barbeiroId, servicoId, customDateTime) {
   document.getElementById("res-barbeiro").value = String(barbeiroId);
-  const whenVal = document.getElementById("search-when-input").value || "2026-12-07T14:00";
-  document.getElementById("res-inicio").value = whenVal;
+  document.getElementById("res-inicio").value = customDateTime || `${APP.ui.selectedDateIso}T14:00`;
   document.getElementById("res-obs").value = "";
 
   const b = APP.state.barbeiros.find((x) => x.id_barbeiro === barbeiroId);
@@ -809,8 +1031,7 @@ function renderBusySlots() {
   container.innerHTML = ocupados
     .slice(0, 6)
     .map((a) => {
-      const [dd, mm, yyyy] = a.data_formatada.split("/");
-      const iso = `${yyyy}-${mm}-${dd}T${a.hora_inicio}`;
+      const iso = `${brDateToIso(a.data_formatada)}T${a.hora_inicio}`;
       return `<button type="button" class="busy-slot-btn" onclick="document.getElementById('res-inicio').value='${iso}'">${a.data_formatada} ${a.hora_inicio}-${a.hora_fim}</button>`;
     })
     .join("");
@@ -828,10 +1049,11 @@ function updateReservaSummary() {
 }
 
 async function confirmarReserva() {
+  const inicioStr = document.getElementById("res-inicio").value;
   const payload = {
     id_cliente: Number(document.getElementById("res-cliente").value),
     id_barbeiro: Number(document.getElementById("res-barbeiro").value),
-    inicio: document.getElementById("res-inicio").value,
+    inicio: inicioStr,
     servicos: Array.from(document.querySelectorAll(".res-srv-chk:checked")).map((c) => Number(c.value)),
     observacoes: document.getElementById("res-obs").value,
   };
@@ -843,6 +1065,13 @@ async function confirmarReserva() {
           body: JSON.stringify(payload),
         })
       : DEMO.criarAgendamento(payload);
+    if (inicioStr && inicioStr.includes("T")) {
+      const datePart = inicioStr.split("T")[0];
+      const [yy, mm] = datePart.split("-").map(Number);
+      APP.ui.selectedDateIso = datePart;
+      APP.ui.calYear = yy;
+      APP.ui.calMonth = mm - 1;
+    }
     closeModal("modal-reserva");
     showToast(true, `Reserva #${res.id_agendamento} confirmada! Valor total: ${fmtMoney(res.total)}.`);
     await refreshDashboard();
@@ -857,7 +1086,7 @@ function renderAgendaTable() {
   const k = APP.state.kpis;
   document.getElementById("agenda-kpis").innerHTML = `
     <div class="kpi-box"><div class="lbl">Agendamentos</div><div class="val">${k.total_agendamentos ?? 0}</div></div>
-    <div class="kpi-box"><div class="lbl">Em Aberto</div><div class="val accent">${k.agendamentos_abertos ?? 0}</div></div>
+    <div class="kpi-box"><div class="lbl">Pendentes</div><div class="val accent">${k.agendamentos_abertos ?? 0}</div></div>
     <div class="kpi-box"><div class="lbl">Concluidos</div><div class="val">${k.agendamentos_concluidos ?? 0}</div></div>
     <div class="kpi-box"><div class="lbl">Faturamento</div><div class="val accent">${fmtMoney(k.faturamento_liquido)}</div></div>
     <div class="kpi-box"><div class="lbl">Movimentacoes</div><div class="val">${k.total_logs ?? 0}</div></div>
@@ -1088,13 +1317,15 @@ async function salvarNovoCliente() {
     cpf: document.getElementById("cli-cpf").value,
   };
   try {
-    const res = APP.oracleOnline
-      ? await callApi("/api/clientes", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        })
-      : DEMO.cadastrarCliente(payload);
+    if (APP.oracleOnline) {
+      await callApi("/api/clientes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    } else {
+      DEMO.cadastrarCliente(payload);
+    }
     closeModal("modal-cliente");
     showToast(true, `Cliente "${payload.nome.trim()}" cadastrado com sucesso.`);
     await refreshDashboard();

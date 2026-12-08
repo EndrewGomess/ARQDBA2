@@ -3,35 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Barbearia Araraquara — Agendamento &amp; Servicos</title>
-  <meta name="description" content="Sistema de agendamento, atendimento e comissoes para barbearia em Araraquara." />
+  <title>HostBarber — Gestao &amp; Agendamento de Barbearia</title>
+  <meta name="description" content="HostBarber: sistema completo para gestao, calendario de agendamentos, equipe e caixa de barbearia." />
   <link rel="stylesheet" href="/static/prototipo.css" />
 </head>
 <body>
-  <!-- TOP HEADER -->
+  <!-- TOP HEADER (BARBEARIA UNICA: HOSTBARBER, SEM CAIXA DE BUSCA) -->
   <header class="top-header">
     <div class="header-main">
       <a class="brand-wordmark" id="brand-home-link" onclick="switchView('vitrine')">
-        <span class="logo-main">barbearia<span class="logo-dot">.</span></span>
-        <span class="logo-sub">araraquara</span>
+        <span class="logo-main">HostBarber<span class="logo-dot">.</span></span>
+        <span class="logo-sub">Araraquara · Gestao</span>
       </a>
-
-      <div class="search-pill" role="search">
-        <div class="search-segment">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-          <input type="text" id="search-service-input" placeholder="Buscar corte, barba ou barbeiro..." oninput="renderVitrine()" />
-        </div>
-        <div class="search-divider"></div>
-        <div class="search-segment" style="max-width:190px;">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-          <input type="text" id="search-location-input" value="Araraquara, SP" readonly aria-label="Localizacao" />
-        </div>
-        <div class="search-divider"></div>
-        <div class="search-segment" style="max-width:215px;">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-          <input type="datetime-local" id="search-when-input" value="2026-12-07T14:00" aria-label="Data e horario desejado" />
-        </div>
-      </div>
 
       <div class="header-actions">
         <div class="conn-badge" id="proto-conn-badge">
@@ -41,56 +24,83 @@
         <button class="client-pill" id="btn-novo-cliente-header" onclick="openClienteModal()">
           + Novo Cliente
         </button>
+        <button class="client-pill primary-cta" id="btn-novo-agendamento-header" onclick="openQuickReserva()">
+          + Novo Agendamento
+        </button>
       </div>
     </div>
 
-    <nav class="header-nav" aria-label="Categorias e modulos">
-      <button class="nav-link active" data-view="vitrine" data-cat="TODAS" onclick="selectTopNav(this)">Barbeiros &amp; Servicos</button>
+    <nav class="header-nav" aria-label="Modulos da HostBarber">
+      <button class="nav-link active" data-view="vitrine" data-cat="TODAS" onclick="selectTopNav(this)">Barbearia &amp; Servicos</button>
       <button class="nav-link" data-view="vitrine" data-cat="Cabelo" onclick="selectTopNav(this)">Cabelo</button>
       <button class="nav-link" data-view="vitrine" data-cat="Barba" onclick="selectTopNav(this)">Barba</button>
       <button class="nav-link" data-view="vitrine" data-cat="Cuidados" onclick="selectTopNav(this)">Cuidados</button>
       <span class="nav-sep"></span>
-      <button class="nav-link" data-view="agenda" onclick="selectTopNav(this)">Agenda &amp; Atendimentos</button>
+      <button class="nav-link" data-view="agenda" onclick="selectTopNav(this)">Calendario &amp; Agenda</button>
       <button class="nav-link" data-view="comissoes" onclick="selectTopNav(this)">Comissoes &amp; Caixa</button>
       <button class="nav-link" data-view="sql" onclick="selectTopNav(this)">Relatorios &amp; Historico</button>
     </nav>
   </header>
 
   <main class="page-wrap">
-    <!-- NOTIFICACAO DINAMICA (OCULTA POR PADRAO) -->
+    <!-- NOTIFICACAO DINAMICA -->
     <div class="oracle-console" id="proto-console" role="status" aria-live="polite">
       <span id="proto-console-msg"></span>
       <button class="toast-close" onclick="hideToast()" aria-label="Fechar aviso">X</button>
     </div>
 
-    <!-- ==================== VIEW 1: VITRINE ==================== -->
+    <!-- ==================== VIEW 1: VITRINE HOSTBARBER ==================== -->
     <section class="panel-section active" id="view-vitrine">
+      <!-- HERO DA BARBEARIA UNICA -->
+      <div class="shop-hero">
+        <div class="shop-hero-body">
+          <div class="shop-eyebrow">Unidade Unica · Araraquara, SP</div>
+          <h1 class="shop-hero-title">HostBarber — Gestao de Agenda &amp; Atendimentos</h1>
+          <p class="shop-hero-desc">Gerencie os profissionais da casa, acompanhe horarios futuros no calendario e realize agendamentos ou recebimentos com praticidade.</p>
+          <div class="shop-hero-actions">
+            <button class="btn-reservar" onclick="openQuickReserva()">Agendar Horario</button>
+            <button class="btn-outline" onclick="switchView('agenda')">Abrir Calendario &amp; Sessoes</button>
+          </div>
+        </div>
+        <div class="shop-hero-media">
+          <img src="/static/img/barber_classic_facade.jpg" alt="Fachada da HostBarber em Araraquara" />
+        </div>
+      </div>
+
+      <!-- EQUIPE DA HOSTBARBER -->
       <div class="toolbar-row">
+        <div>
+          <h2 class="section-heading">Nossa Equipe (<span id="count-barbeiros">4</span> barbeiros)</h2>
+          <p class="section-sub" style="margin-bottom:0;">Selecione um profissional para filtrar os servicos ou consultar sua agenda.</p>
+        </div>
         <div class="toolbar-left">
           <button class="btn-outline" id="btn-toggle-ativos" onclick="toggleSomenteAtivos()">
             <span id="lbl-somente-ativos">Filtros: Todos os Barbeiros</span>
           </button>
           <select class="select-pill" id="sort-barbers" onchange="renderVitrine()" aria-label="Ordenar barbeiros">
-            <option value="recomendado">Ordenar por: Recomendado</option>
+            <option value="recomendado">Ordenar por: Disponiveis</option>
             <option value="comissao">Maior Comissao</option>
             <option value="nome">Ordem Alfabetica</option>
           </select>
           <button class="btn-outline" id="btn-clear-barber" style="display:none;" onclick="clearBarberFilter()">
-            Limpar selecao de barbeiro
+            Limpar selecao
           </button>
-        </div>
-        <div class="toolbar-left">
-          <button class="btn-outline" onclick="switchView('agenda')">Ver Agenda de Hoje</button>
         </div>
       </div>
 
-      <h1 class="section-heading" id="vitrine-heading">Barbearia perto de voce em Araraquara (<span id="count-barbeiros">4</span> profissionais)</h1>
-      <p class="section-sub">Escolha um profissional, selecione os servicos desejados e agende seu horario.</p>
-
-      <!-- CARROSSEL DE BARBEIROS -->
       <div class="featured-grid" id="featured-barbers-grid"></div>
 
-      <!-- PILULAS DE CATEGORIA -->
+      <!-- SESSOES PENDENTES COM IMAGENS -->
+      <div class="toolbar-row">
+        <div>
+          <h2 class="section-heading">Sessoes Pendentes &amp; Proximos Atendimentos</h2>
+          <p class="section-sub" style="margin-bottom:0;">Atendimentos agendados ou em andamento com acoes rapidas de inicio, recebimento e cancelamento.</p>
+        </div>
+        <button class="btn-outline" onclick="switchView('agenda')">Ver Calendario Completo</button>
+      </div>
+      <div class="pending-grid" id="vitrine-pending-grid"></div>
+
+      <!-- PILULAS DE CATEGORIA + LISTAGEM DE SERVICOS -->
       <div class="cat-pills" id="category-pills">
         <button class="cat-pill active" data-cat="TODAS" onclick="setCategoryFilter('TODAS')">Todos os Servicos</button>
         <button class="cat-pill" data-cat="Cabelo" onclick="setCategoryFilter('Cabelo')">Cabelo</button>
@@ -98,19 +108,83 @@
         <button class="cat-pill" data-cat="Cuidados" onclick="setCategoryFilter('Cuidados')">Cuidados</button>
       </div>
 
-      <!-- LISTAGEM DETALHADA BARBEIRO + SERVICOS -->
       <div id="barber-listings"></div>
     </section>
 
-    <!-- ==================== VIEW 2: AGENDA & ATENDIMENTOS ==================== -->
+    <!-- ==================== VIEW 2: CALENDARIO & AGENDA ==================== -->
     <section class="panel-section" id="view-agenda">
+      <div class="section-banner">
+        <div class="section-banner-body">
+          <div class="shop-eyebrow">HostBarber · Controle Diario e Futuro</div>
+          <h2 style="font-size:22px; font-weight:800; margin-bottom:4px;">Calendario &amp; Agenda de Atendimentos</h2>
+          <p style="font-size:13px; color:var(--text-secondary);">Navegue pelos meses para verificar dias posteriores com horario reservado, acompanhar sessoes pendentes e criar novos agendamentos.</p>
+        </div>
+        <div class="section-banner-media">
+          <img src="/static/img/barber_shop_interior.jpg" alt="Interior da HostBarber com cadeiras de atendimento" />
+        </div>
+      </div>
+
       <div class="kpi-strip" id="agenda-kpis"></div>
 
+      <!-- CALENDARIO MENSAL + PAINEL DO DIA -->
+      <div class="calendar-shell">
+        <div class="calendar-card">
+          <div class="calendar-header">
+            <h3 class="calendar-month-title" id="cal-month-title">Dezembro 2026</h3>
+            <div class="calendar-nav-btns">
+              <button class="btn-sm" id="cal-prev-btn" onclick="changeCalendarMonth(-1)">&lt; Anterior</button>
+              <button class="btn-sm" id="cal-today-btn" onclick="goCalendarToday()">Hoje</button>
+              <button class="btn-sm" id="cal-next-btn" onclick="changeCalendarMonth(1)">Proximo &gt;</button>
+            </div>
+          </div>
+          <div class="cal-weekdays">
+            <div class="cal-weekday">Dom</div>
+            <div class="cal-weekday">Seg</div>
+            <div class="cal-weekday">Ter</div>
+            <div class="cal-weekday">Qua</div>
+            <div class="cal-weekday">Qui</div>
+            <div class="cal-weekday">Sex</div>
+            <div class="cal-weekday">Sab</div>
+          </div>
+          <div class="cal-grid" id="cal-days-grid"></div>
+          <div class="cal-legend">
+            <span><i class="cal-dot" style="background:var(--blue);"></i>Dia com sessoes pendentes</span>
+            <span><i class="cal-dot" style="background:var(--green);"></i>Dia com atendimentos concluidos</span>
+            <span><i class="cal-dot" style="background:var(--teal);"></i>Dia selecionado</span>
+          </div>
+        </div>
+
+        <div class="calendar-card">
+          <div class="calendar-header">
+            <div>
+              <h3 style="font-size:16px; font-weight:700;" id="selected-day-title">Agenda de 07/12/2026</h3>
+              <p style="font-size:12px; color:var(--muted);" id="selected-day-sub">Clique em um horario abaixo para agendar neste dia.</p>
+            </div>
+            <button class="btn-reservar" onclick="openReservaOnSelectedDay('14:00')">+ Agendar neste dia</button>
+          </div>
+          <div style="font-size:12px; font-weight:700; color:var(--text-secondary);">Horarios rapidos para agendar:</div>
+          <div class="day-slots-row" id="day-quick-slots"></div>
+          <div id="selected-day-events"></div>
+        </div>
+      </div>
+
+      <!-- SESSOES PENDENTES COM IMAGENS NA ABA AGENDA -->
+      <div class="card-box">
+        <div class="toolbar-row" style="margin-bottom:12px;">
+          <div>
+            <h2 style="font-size:18px; font-weight:700;">Sessoes Pendentes (Aguardando / Em Atendimento)</h2>
+            <p class="section-sub" style="margin-bottom:0;">Cada sessao pendente com foto ilustrativa do servico, horario e controles rapidos.</p>
+          </div>
+        </div>
+        <div class="pending-grid" id="agenda-pending-grid" style="margin-bottom:0;"></div>
+      </div>
+
+      <!-- TABELA COMPLETA -->
       <div class="card-box">
         <div class="toolbar-row" style="margin-bottom:14px;">
           <div>
-            <h2 style="font-size:18px; font-weight:700;">Agenda de Atendimentos</h2>
-            <p class="section-sub" style="margin-bottom:0;">Acompanhe os horarios marcados, inicie atendimentos, registre pagamentos ou cancele reservas.</p>
+            <h2 style="font-size:18px; font-weight:700;">Historico Geral da Agenda</h2>
+            <p class="section-sub" style="margin-bottom:0;">Filtre por status, barbeiro ou data para gerenciar todos os atendimentos.</p>
           </div>
           <div class="toolbar-left">
             <select class="select-pill" id="agenda-filter-status" onchange="renderAgendaTable()">
@@ -149,6 +223,17 @@
 
     <!-- ==================== VIEW 3: COMISSOES & CAIXA ==================== -->
     <section class="panel-section" id="view-comissoes">
+      <div class="section-banner">
+        <div class="section-banner-body">
+          <div class="shop-eyebrow">HostBarber · Financeiro</div>
+          <h2 style="font-size:22px; font-weight:800; margin-bottom:4px;">Comissoes &amp; Fechamento de Caixa</h2>
+          <p style="font-size:13px; color:var(--text-secondary);">Acompanhe os recebimentos por forma de pagamento, descontos e repasse mensal da equipe.</p>
+        </div>
+        <div class="section-banner-media">
+          <img src="/static/img/barber_reception_desk.jpg" alt="Balcao de recepcao e caixa da HostBarber" />
+        </div>
+      </div>
+
       <div class="card-box">
         <h2 style="font-size:18px; font-weight:700; margin-bottom:4px;">Calculadora de Comissao Mensal</h2>
         <p class="section-sub">Calcule o repasse do profissional com base nos atendimentos concluidos no mes e ano selecionados.</p>
@@ -174,7 +259,7 @@
 
       <div class="card-box">
         <h2 style="font-size:18px; font-weight:700; margin-bottom:4px;">Faturamento Mensal por Barbeiro</h2>
-        <p class="section-sub">Resumo de atendimentos pagos, descontos concedidos, receita liquida e comissao por barbeiro.</p>
+        <p class="section-sub">Resumo de atendimentos pagos, descontos concedidos, receita liquida e comissao por profissional.</p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -198,9 +283,20 @@
 
     <!-- ==================== VIEW 4: RELATORIOS & HISTORICO ==================== -->
     <section class="panel-section" id="view-sql">
+      <div class="section-banner">
+        <div class="section-banner-body">
+          <div class="shop-eyebrow">HostBarber · Indicadores &amp; Auditoria</div>
+          <h2 style="font-size:22px; font-weight:800; margin-bottom:4px;">Relatorios Gerenciais &amp; Historico</h2>
+          <p style="font-size:13px; color:var(--text-secondary);">Analise o desempenho dos servicos, clientes recorrentes, receita perdida em cancelamentos e log de movimentacoes.</p>
+        </div>
+        <div class="section-banner-media">
+          <img src="/static/img/barber_tools_heritage.jpg" alt="Ferramentas profissionais da HostBarber" />
+        </div>
+      </div>
+
       <div class="card-box">
         <h2 style="font-size:18px; font-weight:700; margin-bottom:4px;">Relatorios Gerenciais</h2>
-        <p class="section-sub">Consulte faturamento por forma de pagamento, desempenho de servicos, clientes frequentes e comparativo de receita.</p>
+        <p class="section-sub">Selecione um relatorio para visualizar os indicadores atualizados.</p>
         <div class="toolbar-left" id="sql-query-buttons" style="margin-bottom:12px;"></div>
         <div id="sql-query-meta" style="font-size:13px; color:var(--muted); margin-bottom:10px;"></div>
         <div class="table-wrap">
@@ -238,7 +334,7 @@
     <div class="modal-card">
       <div class="modal-head">
         <div>
-          <h3 style="font-size:18px; font-weight:700;">Reservar Horario</h3>
+          <h3 style="font-size:18px; font-weight:700;">Reservar Horario — HostBarber</h3>
           <p style="font-size:12px; color:var(--muted);" id="res-barber-subtitle"></p>
         </div>
         <button class="modal-close" onclick="closeModal('modal-reserva')" aria-label="Fechar">X</button>
@@ -329,7 +425,7 @@
     <div class="modal-card" style="max-width:460px;">
       <div class="modal-head">
         <div>
-          <h3 style="font-size:18px; font-weight:700;">Cadastrar Novo Cliente</h3>
+          <h3 style="font-size:18px; font-weight:700;">Cadastrar Novo Cliente — HostBarber</h3>
           <p style="font-size:12px; color:var(--muted);">Preencha os dados para cadastro rapido.</p>
         </div>
         <button class="modal-close" onclick="closeModal('modal-cliente')" aria-label="Fechar">X</button>
