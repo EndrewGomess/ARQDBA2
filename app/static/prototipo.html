@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>HostBarber — Gestao &amp; Agendamento de Barbearia</title>
-  <meta name="description" content="HostBarber: sistema completo para gestao, calendario de agendamentos, equipe e caixa de barbearia." />
+  <meta name="description" content="HostBarber: sistema completo para gestao, calendario de agendamentos, clientes, equipe, servicos e caixa de barbearia." />
   <link rel="stylesheet" href="/static/prototipo.css" />
 </head>
 <body>
-  <!-- TOP HEADER (BARBEARIA UNICA: HOSTBARBER, SEM CAIXA DE BUSCA) -->
+  <!-- TOP HEADER -->
   <header class="top-header">
     <div class="header-main">
       <a class="brand-wordmark" id="brand-home-link" onclick="switchView('vitrine')">
@@ -19,7 +19,7 @@
       <div class="header-actions">
         <div class="conn-badge" id="proto-conn-badge">
           <span class="conn-dot" id="proto-conn-dot"></span>
-          <span id="proto-conn-text">Atendimento Online</span>
+          <span id="proto-conn-text">HostBarber Online</span>
         </div>
         <button class="client-pill" id="btn-novo-cliente-header" onclick="openClienteModal()">
           + Novo Cliente
@@ -38,6 +38,7 @@
       <span class="nav-sep"></span>
       <button class="nav-link" data-view="agenda" onclick="selectTopNav(this)">Calendario &amp; Agenda</button>
       <button class="nav-link" data-view="comissoes" onclick="selectTopNav(this)">Comissoes &amp; Caixa</button>
+      <button class="nav-link" data-view="cadastros" onclick="selectTopNav(this)">Clientes &amp; Catalogo</button>
       <button class="nav-link" data-view="sql" onclick="selectTopNav(this)">Relatorios &amp; Historico</button>
     </nav>
   </header>
@@ -51,12 +52,11 @@
 
     <!-- ==================== VIEW 1: VITRINE HOSTBARBER ==================== -->
     <section class="panel-section active" id="view-vitrine">
-      <!-- HERO DA BARBEARIA UNICA -->
       <div class="shop-hero">
         <div class="shop-hero-body">
           <div class="shop-eyebrow">Unidade Unica · Araraquara, SP</div>
           <h1 class="shop-hero-title">HostBarber — Gestao de Agenda &amp; Atendimentos</h1>
-          <p class="shop-hero-desc">Gerencie os profissionais da casa, acompanhe horarios futuros no calendario e realize agendamentos ou recebimentos com praticidade.</p>
+          <p class="shop-hero-desc">Gerencie os profissionais da casa, acompanhe horarios futuros no calendario e realize agendamentos, atendimentos ou recebimentos com praticidade.</p>
           <div class="shop-hero-actions">
             <button class="btn-reservar" onclick="openQuickReserva()">Agendar Horario</button>
             <button class="btn-outline" onclick="switchView('agenda')">Abrir Calendario &amp; Sessoes</button>
@@ -67,11 +67,11 @@
         </div>
       </div>
 
-      <!-- EQUIPE DA HOSTBARBER -->
+      <!-- EQUIPE -->
       <div class="toolbar-row">
         <div>
           <h2 class="section-heading">Nossa Equipe (<span id="count-barbeiros">4</span> barbeiros)</h2>
-          <p class="section-sub" style="margin-bottom:0;">Selecione um profissional para filtrar os servicos ou consultar sua agenda.</p>
+          <p class="section-sub" style="margin-bottom:0;">Selecione um profissional para filtrar os servicos ou consultar sua disponibilidade.</p>
         </div>
         <div class="toolbar-left">
           <button class="btn-outline" id="btn-toggle-ativos" onclick="toggleSomenteAtivos()">
@@ -157,7 +157,7 @@
         <div class="calendar-card">
           <div class="calendar-header">
             <div>
-              <h3 style="font-size:16px; font-weight:700;" id="selected-day-title">Agenda de 07/12/2026</h3>
+              <h3 style="font-size:16px; font-weight:700;" id="selected-day-title">Agenda de 08/12/2026</h3>
               <p style="font-size:12px; color:var(--muted);" id="selected-day-sub">Clique em um horario abaixo para agendar neste dia.</p>
             </div>
             <button class="btn-reservar" onclick="openReservaOnSelectedDay('14:00')">+ Agendar neste dia</button>
@@ -168,7 +168,7 @@
         </div>
       </div>
 
-      <!-- SESSOES PENDENTES COM IMAGENS NA ABA AGENDA -->
+      <!-- SESSOES PENDENTES COM IMAGENS -->
       <div class="card-box">
         <div class="toolbar-row" style="margin-bottom:12px;">
           <div>
@@ -184,9 +184,10 @@
         <div class="toolbar-row" style="margin-bottom:14px;">
           <div>
             <h2 style="font-size:18px; font-weight:700;">Historico Geral da Agenda</h2>
-            <p class="section-sub" style="margin-bottom:0;">Filtre por status, barbeiro ou data para gerenciar todos os atendimentos.</p>
+            <p class="section-sub" style="margin-bottom:0;">Filtre por status, barbeiro ou cliente para gerenciar todos os atendimentos.</p>
           </div>
           <div class="toolbar-left">
+            <input type="text" id="agenda-search-text" class="select-pill" placeholder="Buscar cliente ou servico..." oninput="renderAgendaTable()" style="min-width:200px;" />
             <select class="select-pill" id="agenda-filter-status" onchange="renderAgendaTable()">
               <option value="">Todos os status</option>
               <option value="AGENDADO">AGENDADO</option>
@@ -233,6 +234,8 @@
           <img src="/static/img/barber_reception_desk.jpg" alt="Balcao de recepcao e caixa da HostBarber" />
         </div>
       </div>
+
+      <div class="pay-grid" id="payment-summary-grid"></div>
 
       <div class="card-box">
         <h2 style="font-size:18px; font-weight:700; margin-bottom:4px;">Calculadora de Comissao Mensal</h2>
@@ -281,7 +284,102 @@
       </div>
     </section>
 
-    <!-- ==================== VIEW 4: RELATORIOS & HISTORICO ==================== -->
+    <!-- ==================== VIEW 4: CLIENTES & CATALOGO ==================== -->
+    <section class="panel-section" id="view-cadastros">
+      <div class="section-banner">
+        <div class="section-banner-body">
+          <div class="shop-eyebrow">HostBarber · Cadastros</div>
+          <h2 style="font-size:22px; font-weight:800; margin-bottom:4px;">Clientes, Barbeiros &amp; Catalogo de Servicos</h2>
+          <p style="font-size:13px; color:var(--text-secondary);">Gerencie clientes cadastrados, comissoes e disponibilidade da equipe, alem dos precos e duracoes dos servicos.</p>
+        </div>
+        <div class="section-banner-media">
+          <img src="/static/img/barber_classic_cut.jpg" alt="Atendimento classico na HostBarber" />
+        </div>
+      </div>
+
+      <!-- CLIENTES -->
+      <div class="card-box">
+        <div class="toolbar-row" style="margin-bottom:12px;">
+          <div>
+            <h2 style="font-size:18px; font-weight:700;">Clientes (<span id="cad-cli-count">0</span>)</h2>
+            <p class="section-sub" style="margin-bottom:0;">Pesquise, cadastre novos clientes ou edite dados de contato.</p>
+          </div>
+          <div class="toolbar-left">
+            <input type="text" id="cad-cli-search" class="select-pill" placeholder="Filtrar cliente por nome ou telefone..." oninput="renderCadastros()" />
+            <button class="btn-reservar" onclick="openClienteModal()">+ Novo Cliente</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Codigo</th>
+                <th>Nome</th>
+                <th>Telefone</th>
+                <th>E-mail</th>
+                <th>CPF</th>
+                <th>Acoes</th>
+              </tr>
+            </thead>
+            <tbody id="cad-clientes-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- BARBEIROS E SERVICOS -->
+      <div class="grid-2" style="gap:18px; align-items:start;">
+        <div class="card-box">
+          <div class="toolbar-row" style="margin-bottom:12px;">
+            <div>
+              <h2 style="font-size:18px; font-weight:700;">Equipe de Barbeiros</h2>
+              <p class="section-sub" style="margin-bottom:0;">Cadastre profissionais ou ajuste disponibilidade e comissao.</p>
+            </div>
+            <button class="btn-sm primary" onclick="openBarbeiroModal()">+ Novo Barbeiro</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nome</th>
+                  <th>Telefone</th>
+                  <th>Comissao</th>
+                  <th>Status</th>
+                  <th>Acoes</th>
+                </tr>
+              </thead>
+              <tbody id="cad-barbeiros-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card-box">
+          <div class="toolbar-row" style="margin-bottom:12px;">
+            <div>
+              <h2 style="font-size:18px; font-weight:700;">Catalogo de Servicos</h2>
+              <p class="section-sub" style="margin-bottom:0;">Reajustes no catalogo preservam o valor dos atendimentos ja agendados.</p>
+            </div>
+            <button class="btn-sm primary" onclick="openServicoModal()">+ Novo Servico</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Categoria</th>
+                  <th>Servico</th>
+                  <th>Preco</th>
+                  <th>Duracao</th>
+                  <th>Status</th>
+                  <th>Acoes</th>
+                </tr>
+              </thead>
+              <tbody id="cad-servicos-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 5: RELATORIOS & HISTORICO ==================== -->
     <section class="panel-section" id="view-sql">
       <div class="section-banner">
         <div class="section-banner-body">
@@ -295,8 +393,13 @@
       </div>
 
       <div class="card-box">
-        <h2 style="font-size:18px; font-weight:700; margin-bottom:4px;">Relatorios Gerenciais</h2>
-        <p class="section-sub">Selecione um relatorio para visualizar os indicadores atualizados.</p>
+        <div class="toolbar-row" style="margin-bottom:10px;">
+          <div>
+            <h2 style="font-size:18px; font-weight:700; margin-bottom:2px;">Relatorios Gerenciais</h2>
+            <p class="section-sub" style="margin-bottom:0;">Selecione um relatorio para visualizar os indicadores atualizados.</p>
+          </div>
+          <button class="btn-outline" onclick="exportReportCsv()">Exportar CSV</button>
+        </div>
         <div class="toolbar-left" id="sql-query-buttons" style="margin-bottom:12px;"></div>
         <div id="sql-query-meta" style="font-size:13px; color:var(--muted); margin-bottom:10px;"></div>
         <div class="table-wrap">
@@ -420,17 +523,18 @@
     </div>
   </div>
 
-  <!-- MODAL 3: NOVO CLIENTE -->
+  <!-- MODAL 3: CLIENTE (CADASTRAR / EDITAR) -->
   <div class="modal-backdrop" id="modal-cliente">
     <div class="modal-card" style="max-width:460px;">
       <div class="modal-head">
         <div>
-          <h3 style="font-size:18px; font-weight:700;">Cadastrar Novo Cliente — HostBarber</h3>
-          <p style="font-size:12px; color:var(--muted);">Preencha os dados para cadastro rapido.</p>
+          <h3 style="font-size:18px; font-weight:700;" id="cli-modal-title">Cadastrar Novo Cliente — HostBarber</h3>
+          <p style="font-size:12px; color:var(--muted);">Preencha os dados de contato do cliente.</p>
         </div>
         <button class="modal-close" onclick="closeModal('modal-cliente')" aria-label="Fechar">X</button>
       </div>
 
+      <input type="hidden" id="cli-edit-id" value="" />
       <div class="field-group">
         <label for="cli-nome">Nome completo *</label>
         <input type="text" id="cli-nome" placeholder="Ex.: Lucas Andrade" />
@@ -452,7 +556,93 @@
 
       <div class="modal-footer">
         <button class="btn-outline" onclick="closeModal('modal-cliente')">Cancelar</button>
-        <button class="btn-reservar" onclick="salvarNovoCliente()">Salvar Cliente</button>
+        <button class="btn-reservar" onclick="salvarCliente()">Salvar Cliente</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: BARBEIRO (CADASTRAR / EDITAR) -->
+  <div class="modal-backdrop" id="modal-barbeiro">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-head">
+        <div>
+          <h3 style="font-size:18px; font-weight:700;" id="barb-modal-title">Cadastrar Barbeiro — HostBarber</h3>
+          <p style="font-size:12px; color:var(--muted);">Configure percentual de comissao e disponibilidade.</p>
+        </div>
+        <button class="modal-close" onclick="closeModal('modal-barbeiro')" aria-label="Fechar">X</button>
+      </div>
+
+      <input type="hidden" id="barb-edit-id" value="" />
+      <div class="field-group">
+        <label for="barb-nome">Nome do profissional *</label>
+        <input type="text" id="barb-nome" placeholder="Ex.: Tiago Almeida" />
+      </div>
+      <div class="field-group">
+        <label for="barb-tel">Telefone *</label>
+        <input type="text" id="barb-tel" placeholder="16981234567" />
+      </div>
+      <div class="grid-2">
+        <div class="field-group">
+          <label for="barb-comissao">Comissao (%)</label>
+          <input type="number" step="0.5" min="0" max="100" id="barb-comissao" value="35" />
+        </div>
+        <div class="field-group">
+          <label for="barb-ativo">Disponibilidade</label>
+          <select id="barb-ativo">
+            <option value="S">Disponivel</option>
+            <option value="N">Indisponivel</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-outline" onclick="closeModal('modal-barbeiro')">Cancelar</button>
+        <button class="btn-reservar" onclick="salvarBarbeiro()">Salvar Barbeiro</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: SERVICO (CADASTRAR / EDITAR) -->
+  <div class="modal-backdrop" id="modal-servico">
+    <div class="modal-card" style="max-width:460px;">
+      <div class="modal-head">
+        <div>
+          <h3 style="font-size:18px; font-weight:700;" id="srv-modal-title">Cadastrar Servico — HostBarber</h3>
+          <p style="font-size:12px; color:var(--muted);">Alteracoes de preco valem apenas para novos agendamentos.</p>
+        </div>
+        <button class="modal-close" onclick="closeModal('modal-servico')" aria-label="Fechar">X</button>
+      </div>
+
+      <input type="hidden" id="srv-edit-id" value="" />
+      <div class="field-group">
+        <label for="srv-categoria">Categoria *</label>
+        <select id="srv-categoria"></select>
+      </div>
+      <div class="field-group">
+        <label for="srv-nome">Nome do servico *</label>
+        <input type="text" id="srv-nome" placeholder="Ex.: Corte + Barba Completa" />
+      </div>
+      <div class="grid-3">
+        <div class="field-group">
+          <label for="srv-preco">Preco (R$)</label>
+          <input type="number" step="0.5" min="1" id="srv-preco" value="45" />
+        </div>
+        <div class="field-group">
+          <label for="srv-duracao">Duracao (min)</label>
+          <input type="number" step="5" min="5" id="srv-duracao" value="30" />
+        </div>
+        <div class="field-group">
+          <label for="srv-ativo">Status</label>
+          <select id="srv-ativo">
+            <option value="S">Ativo</option>
+            <option value="N">Inativo</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn-outline" onclick="closeModal('modal-servico')">Cancelar</button>
+        <button class="btn-reservar" onclick="salvarServico()">Salvar Servico</button>
       </div>
     </div>
   </div>

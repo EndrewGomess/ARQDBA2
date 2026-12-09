@@ -14,13 +14,13 @@ const BARBER_MEDIA = [
     avaliacoes: 98,
   },
   {
-    img: "/static/img/barber_shop_interior.jpg",
+    img: "/static/img/barber_portrait_marcos.jpg",
     especialidade: "Visagismo & Hidratacao",
     nota: "4.9",
     avaliacoes: 116,
   },
   {
-    img: "/static/img/barber_classic_facade.jpg",
+    img: "/static/img/barber_portrait_pedro.jpg",
     especialidade: "Cortes Classicos",
     nota: "4.8",
     avaliacoes: 64,
@@ -58,8 +58,10 @@ let APP = {
     agenda: [],
     clientes: [],
     barbeiros: [],
+    categorias: [],
     servicos: [],
     faturamento: [],
+    pagamentos_por_forma: [],
     logs: [],
     consultas: REPORT_QUERIES_META,
   },
@@ -72,8 +74,9 @@ let APP = {
     expandedBarbers: new Set(),
     concluirId: null,
     currentQueryId: "q1_faturamento_pagamento",
+    lastReportResult: { columns: [], rows: [] },
     calYear: 2026,
-    calMonth: 11, // 0-indexed: 11 = Dezembro 2026
+    calMonth: 11, // Dezembro 2026
     selectedDateIso: "2026-12-08",
   },
 };
@@ -116,14 +119,20 @@ const DEMO = (() => {
     { id_barbeiro: 4, nome: "Pedro Ferreira", telefone: "16980000004", percentual_comissao: 34, ativo: "N" },
   ];
 
+  const categorias = [
+    { id_categoria: 1, nome: "Cabelo", descricao: "Cortes e acabamentos" },
+    { id_categoria: 2, nome: "Barba", descricao: "Modelagem e barboterapia" },
+    { id_categoria: 3, nome: "Cuidados", descricao: "Tratamentos e sobrancelha" },
+  ];
+
   const servicos = [
-    { id_servico: 1, nome: "Corte tradicional", categoria: "Cabelo", preco: 40, duracao_minutos: 30, ativo: "S" },
-    { id_servico: 2, nome: "Corte degrade", categoria: "Cabelo", preco: 50, duracao_minutos: 40, ativo: "S" },
-    { id_servico: 3, nome: "Barba completa", categoria: "Barba", preco: 30, duracao_minutos: 20, ativo: "S" },
-    { id_servico: 4, nome: "Sobrancelha", categoria: "Cuidados", preco: 15, duracao_minutos: 10, ativo: "S" },
-    { id_servico: 5, nome: "Hidratacao", categoria: "Cuidados", preco: 25, duracao_minutos: 20, ativo: "S" },
-    { id_servico: 6, nome: "Acabamento", categoria: "Cabelo", preco: 20, duracao_minutos: 15, ativo: "S" },
-    { id_servico: 7, nome: "Coloracao descontinuada", categoria: "Cabelo", preco: 80, duracao_minutos: 60, ativo: "N" },
+    { id_servico: 1, id_categoria: 1, nome: "Corte tradicional", categoria: "Cabelo", preco: 40, duracao_minutos: 30, ativo: "S" },
+    { id_servico: 2, id_categoria: 1, nome: "Corte degrade", categoria: "Cabelo", preco: 50, duracao_minutos: 40, ativo: "S" },
+    { id_servico: 3, id_categoria: 2, nome: "Barba completa", categoria: "Barba", preco: 30, duracao_minutos: 20, ativo: "S" },
+    { id_servico: 4, id_categoria: 3, nome: "Sobrancelha", categoria: "Cuidados", preco: 15, duracao_minutos: 10, ativo: "S" },
+    { id_servico: 5, id_categoria: 3, nome: "Hidratacao", categoria: "Cuidados", preco: 25, duracao_minutos: 20, ativo: "S" },
+    { id_servico: 6, id_categoria: 1, nome: "Acabamento", categoria: "Cabelo", preco: 20, duracao_minutos: 15, ativo: "S" },
+    { id_servico: 7, id_categoria: 1, nome: "Coloracao descontinuada", categoria: "Cabelo", preco: 80, duracao_minutos: 60, ativo: "N" },
   ];
 
   const mkDate = (monthIdx, day, hour) => new Date(2026, monthIdx, day, hour, 0, 0);
@@ -138,7 +147,6 @@ const DEMO = (() => {
     [8, 3, mkDate(10, 30, 14), [1, 4], "AGENDADO", 0, null],
     [9, 2, mkDate(10, 30, 11), [6], "CANCELADO", 0, null],
     [10, 3, mkDate(10, 30, 15), [5, 6], "AGENDADO", 0, null],
-    // Dias posteriores em Dezembro/2026 para consulta no calendario
     [1, 1, mkDate(11, 8, 10), [2, 3], "AGENDADO", 0, null],
     [3, 2, mkDate(11, 8, 15), [1, 5], "AGENDADO", 0, null],
     [6, 3, mkDate(11, 10, 14), [3, 4], "AGENDADO", 0, null],
@@ -278,6 +286,13 @@ const DEMO = (() => {
         });
       }).sort((a, b) => b.total_liquido - a.total_liquido || a.barbeiro_nome.localeCompare(b.barbeiro_nome));
 
+      const byForma = {};
+      for (const p of pagamentos) {
+        const entry = (byForma[p.forma_pagamento] = byForma[p.forma_pagamento] || { forma_pagamento: p.forma_pagamento, qtd: 0, total_pago: 0 });
+        entry.qtd += 1;
+        entry.total_pago = Number((entry.total_pago + p.valor_pago).toFixed(2));
+      }
+
       return {
         ok: true,
         kpis: {
@@ -290,8 +305,10 @@ const DEMO = (() => {
         agenda,
         clientes: [...clientes].sort((a, b) => a.nome.localeCompare(b.nome)),
         barbeiros: [...barbeiros],
-        servicos: [...servicos],
+        categorias: [...categorias],
+        servicos: [...servicos].sort((a, b) => a.categoria.localeCompare(b.categoria) || a.nome.localeCompare(b.nome)),
         faturamento,
+        pagamentos_por_forma: Object.values(byForma).sort((a, b) => b.total_pago - a.total_pago),
         logs: logs.slice(0, 50),
         consultas: REPORT_QUERIES_META,
       };
@@ -353,7 +370,7 @@ const DEMO = (() => {
       }
       addLog("Agendamento", "INSERT", `Reserva #${id_agendamento} confirmada para ${fmtDate(startDt)} as ${fmtTime(startDt)}.`);
       const total = this.totalAgendamento(id_agendamento);
-      return { ok: true, id_agendamento, total, inicio: startDt };
+      return { ok: true, id_agendamento, total };
     },
 
     iniciar(id) {
@@ -407,6 +424,74 @@ const DEMO = (() => {
       const id_cliente = Math.max(...clientes.map((x) => x.id_cliente)) + 1;
       clientes.push({ id_cliente, nome: n, telefone: t, email: e, cpf: c });
       return { ok: true, id_cliente };
+    },
+
+    atualizarCliente({ id_cliente, nome, telefone, email, cpf }) {
+      const cli = clientes.find((x) => x.id_cliente === id_cliente);
+      if (!cli) fail("Cliente nao encontrado.", "Clientes");
+      const n = (nome || "").trim();
+      const t = (telefone || "").trim();
+      const e = (email || "").trim() || null;
+      const c = (cpf || "").trim() || null;
+      if (!n || !t) fail("Nome e telefone sao obrigatorios.", "Clientes");
+      if (clientes.some((x) => x.id_cliente !== id_cliente && x.telefone === t)) fail("Ja existe outro cliente com este telefone.", "Clientes");
+      if (e && clientes.some((x) => x.id_cliente !== id_cliente && x.email === e)) fail("Ja existe outro cliente com este e-mail.", "Clientes");
+      if (c && clientes.some((x) => x.id_cliente !== id_cliente && x.cpf === c)) fail("Ja existe outro cliente com este CPF.", "Clientes");
+      cli.nome = n;
+      cli.telefone = t;
+      cli.email = e;
+      cli.cpf = c;
+      return { ok: true };
+    },
+
+    cadastrarBarbeiro({ nome, telefone, percentual_comissao, ativo }) {
+      const n = (nome || "").trim();
+      const t = (telefone || "").trim();
+      const com = Number(percentual_comissao);
+      if (!n || !t) fail("Nome e telefone sao obrigatorios.", "Barbeiros");
+      if (Number.isNaN(com) || com < 0 || com > 100) fail("Comissao deve ficar entre 0% e 100%.", "Barbeiros");
+      const id_barbeiro = Math.max(...barbeiros.map((x) => x.id_barbeiro)) + 1;
+      barbeiros.push({ id_barbeiro, nome: n, telefone: t, percentual_comissao: com, ativo: ativo === "N" ? "N" : "S" });
+      return { ok: true, id_barbeiro };
+    },
+
+    atualizarBarbeiro({ id_barbeiro, percentual_comissao, ativo }) {
+      const b = barbeiros.find((x) => x.id_barbeiro === id_barbeiro);
+      if (!b) fail("Barbeiro nao encontrado.", "Barbeiros");
+      const com = Number(percentual_comissao);
+      if (Number.isNaN(com) || com < 0 || com > 100) fail("Comissao deve ficar entre 0% e 100%.", "Barbeiros");
+      b.percentual_comissao = com;
+      b.ativo = ativo === "N" ? "N" : "S";
+      return { ok: true };
+    },
+
+    cadastrarServico({ id_categoria, nome, preco, duracao_minutos, ativo }) {
+      const cat = categorias.find((c) => c.id_categoria === id_categoria);
+      const n = (nome || "").trim();
+      const p = Number(preco);
+      const d = Number(duracao_minutos);
+      if (!cat || !n) fail("Categoria e nome do servico sao obrigatorios.", "Servicos");
+      if (servicos.some((s) => s.nome.toLowerCase() === n.toLowerCase())) fail("Ja existe um servico com este nome.", "Servicos");
+      if (Number.isNaN(p) || p <= 0) fail("O preco deve ser maior que zero.", "Servicos");
+      if (Number.isNaN(d) || d <= 0) fail("A duracao deve ser maior que zero.", "Servicos");
+      const id_servico = Math.max(...servicos.map((x) => x.id_servico)) + 1;
+      const item = { id_servico, id_categoria, nome: n, categoria: cat.nome, preco: p, duracao_minutos: d, ativo: ativo === "N" ? "N" : "S" };
+      servicos.push(item);
+      srvMap[id_servico] = item;
+      return { ok: true, id_servico };
+    },
+
+    atualizarServico({ id_servico, preco, duracao_minutos, ativo }) {
+      const s = servicos.find((x) => x.id_servico === id_servico);
+      if (!s) fail("Servico nao encontrado.", "Servicos");
+      const p = Number(preco);
+      const d = Number(duracao_minutos);
+      if (Number.isNaN(p) || p <= 0) fail("O preco deve ser maior que zero.", "Servicos");
+      if (Number.isNaN(d) || d <= 0) fail("A duracao deve ser maior que zero.", "Servicos");
+      s.preco = p;
+      s.duracao_minutos = d;
+      s.ativo = ativo === "N" ? "N" : "S";
+      return { ok: true };
     },
 
     consulta(qid) {
@@ -576,7 +661,9 @@ async function refreshDashboard() {
   renderPendingCards();
   renderCalendar();
   renderAgendaTable();
+  renderPaymentSummary();
   renderFaturamento();
+  renderCadastros();
   renderLogs();
   renderSqlButtons();
 }
@@ -829,7 +916,7 @@ function renderPendingCards() {
   document.getElementById("agenda-pending-grid").innerHTML = html;
 }
 
-// ==================== CALENDARIO INTERATIVO (DIAS POSTERIORES & AGENDAMENTO) ====================
+// ==================== CALENDARIO INTERATIVO ====================
 function changeCalendarMonth(delta) {
   let m = APP.ui.calMonth + delta;
   let y = APP.ui.calYear;
@@ -988,6 +1075,17 @@ function populateSelects() {
   document.getElementById("calc-com-barber").innerHTML = APP.state.barbeiros
     .map((b) => `<option value="${b.id_barbeiro}">${b.nome} (${b.percentual_comissao}%)</option>`)
     .join("");
+
+  const cats = APP.state.categorias && APP.state.categorias.length
+    ? APP.state.categorias
+    : [
+        { id_categoria: 1, nome: "Cabelo" },
+        { id_categoria: 2, nome: "Barba" },
+        { id_categoria: 3, nome: "Cuidados" },
+      ];
+  document.getElementById("srv-categoria").innerHTML = cats
+    .map((c) => `<option value="${c.id_categoria}">${c.nome}</option>`)
+    .join("");
 }
 
 function openReservaModal(barbeiroId, servicoId, customDateTime) {
@@ -1094,7 +1192,16 @@ function renderAgendaTable() {
 
   const st = document.getElementById("agenda-filter-status").value;
   const bb = document.getElementById("agenda-filter-barber").value;
-  const rows = APP.state.agenda.filter((a) => (!st || a.status === st) && (!bb || String(a.id_barbeiro) === bb));
+  const term = (document.getElementById("agenda-search-text").value || "").trim().toLowerCase();
+  const rows = APP.state.agenda.filter((a) => {
+    if (st && a.status !== st) return false;
+    if (bb && String(a.id_barbeiro) !== bb) return false;
+    if (term) {
+      const blob = `${a.cliente_nome} ${a.cliente_telefone} ${a.servicos_resumo || ""} #${a.id_agendamento}`.toLowerCase();
+      if (!blob.includes(term)) return false;
+    }
+    return true;
+  });
 
   document.getElementById("agenda-table-body").innerHTML = rows
     .map((a) => {
@@ -1208,6 +1315,26 @@ async function confirmarConclusao() {
 }
 
 // ==================== COMISSOES & CAIXA ====================
+function renderPaymentSummary() {
+  const items = APP.state.pagamentos_por_forma || [];
+  const box = document.getElementById("payment-summary-grid");
+  if (!items.length) {
+    box.innerHTML = "";
+    return;
+  }
+  box.innerHTML = items
+    .map(
+      (p) => `
+      <div class="pay-card">
+        <div class="pay-name">${p.forma_pagamento}</div>
+        <div class="pay-val">${fmtMoney(p.total_pago)}</div>
+        <div class="pay-qty">${p.qtd} pagamento(s) confirmado(s)</div>
+      </div>
+    `
+    )
+    .join("");
+}
+
 async function calcularComissao() {
   const id_b = Number(document.getElementById("calc-com-barber").value);
   const mes = Number(document.getElementById("calc-com-mes").value);
@@ -1249,6 +1376,191 @@ function renderFaturamento() {
     .join("");
 }
 
+// ==================== CLIENTES & CATALOGO ====================
+function renderCadastros() {
+  const term = (document.getElementById("cad-cli-search").value || "").trim().toLowerCase();
+  const filteredClientes = APP.state.clientes.filter((c) => {
+    if (!term) return true;
+    return `${c.nome} ${c.telefone} ${c.email || ""} ${c.cpf || ""}`.toLowerCase().includes(term);
+  });
+
+  document.getElementById("cad-cli-count").textContent = APP.state.clientes.length;
+  document.getElementById("cad-clientes-body").innerHTML = filteredClientes
+    .map(
+      (c) => `
+      <tr>
+        <td>#${c.id_cliente}</td>
+        <td><strong>${c.nome}</strong></td>
+        <td>${c.telefone}</td>
+        <td>${c.email || "-"}</td>
+        <td>${c.cpf || "-"}</td>
+        <td>
+          <button class="btn-sm" onclick="openClienteModal(${c.id_cliente})">Editar</button>
+        </td>
+      </tr>
+    `
+    )
+    .join("");
+
+  document.getElementById("cad-barbeiros-body").innerHTML = APP.state.barbeiros
+    .map(
+      (b) => `
+      <tr>
+        <td><strong>${b.nome}</strong></td>
+        <td>${b.telefone}</td>
+        <td>${b.percentual_comissao}%</td>
+        <td><span class="status-badge ${b.ativo === "S" ? "status-CONCLUIDO" : "status-CANCELADO"}">${b.ativo === "S" ? "Disponivel" : "Indisponivel"}</span></td>
+        <td><button class="btn-sm" onclick="openBarbeiroModal(${b.id_barbeiro})">Editar</button></td>
+      </tr>
+    `
+    )
+    .join("");
+
+  document.getElementById("cad-servicos-body").innerHTML = APP.state.servicos
+    .map(
+      (s) => `
+      <tr>
+        <td>${s.categoria}</td>
+        <td><strong>${s.nome}</strong></td>
+        <td>${fmtMoney(s.preco)}</td>
+        <td>${s.duracao_minutos}m</td>
+        <td><span class="status-badge ${s.ativo === "S" ? "status-CONCLUIDO" : "status-CANCELADO"}">${s.ativo === "S" ? "Ativo" : "Inativo"}</span></td>
+        <td><button class="btn-sm" onclick="openServicoModal(${s.id_servico})">Editar</button></td>
+      </tr>
+    `
+    )
+    .join("");
+}
+
+function openClienteModal(editId) {
+  const c = editId ? APP.state.clientes.find((x) => x.id_cliente === editId) : null;
+  document.getElementById("cli-edit-id").value = c ? String(c.id_cliente) : "";
+  document.getElementById("cli-modal-title").textContent = c ? `Editar Cliente #${c.id_cliente}` : "Cadastrar Novo Cliente — HostBarber";
+  document.getElementById("cli-nome").value = c ? c.nome : "";
+  document.getElementById("cli-tel").value = c ? c.telefone : "";
+  document.getElementById("cli-email").value = c && c.email ? c.email : "";
+  document.getElementById("cli-cpf").value = c && c.cpf ? c.cpf : "";
+  document.getElementById("modal-cliente").classList.add("open");
+}
+
+async function salvarCliente() {
+  const editId = document.getElementById("cli-edit-id").value;
+  const payload = {
+    nome: document.getElementById("cli-nome").value,
+    telefone: document.getElementById("cli-tel").value,
+    email: document.getElementById("cli-email").value,
+    cpf: document.getElementById("cli-cpf").value,
+  };
+  if (editId) payload.id_cliente = Number(editId);
+
+  try {
+    if (APP.oracleOnline) {
+      await callApi(editId ? "/api/clientes/atualizar" : "/api/clientes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    } else {
+      if (editId) DEMO.atualizarCliente(payload);
+      else DEMO.cadastrarCliente(payload);
+    }
+    closeModal("modal-cliente");
+    showToast(true, editId ? `Cliente "${payload.nome.trim()}" atualizado.` : `Cliente "${payload.nome.trim()}" cadastrado com sucesso.`);
+    await refreshDashboard();
+  } catch (err) {
+    showErr(err);
+    await refreshDashboard();
+  }
+}
+
+function openBarbeiroModal(editId) {
+  const b = editId ? APP.state.barbeiros.find((x) => x.id_barbeiro === editId) : null;
+  document.getElementById("barb-edit-id").value = b ? String(b.id_barbeiro) : "";
+  document.getElementById("barb-modal-title").textContent = b ? `Editar Barbeiro — ${b.nome}` : "Cadastrar Barbeiro — HostBarber";
+  document.getElementById("barb-nome").value = b ? b.nome : "";
+  document.getElementById("barb-nome").disabled = Boolean(b);
+  document.getElementById("barb-tel").value = b ? b.telefone : "";
+  document.getElementById("barb-tel").disabled = Boolean(b);
+  document.getElementById("barb-comissao").value = b ? String(b.percentual_comissao) : "35";
+  document.getElementById("barb-ativo").value = b ? b.ativo : "S";
+  document.getElementById("modal-barbeiro").classList.add("open");
+}
+
+async function salvarBarbeiro() {
+  const editId = document.getElementById("barb-edit-id").value;
+  const payload = {
+    nome: document.getElementById("barb-nome").value,
+    telefone: document.getElementById("barb-tel").value,
+    percentual_comissao: Number(document.getElementById("barb-comissao").value),
+    ativo: document.getElementById("barb-ativo").value,
+  };
+  if (editId) payload.id_barbeiro = Number(editId);
+
+  try {
+    if (APP.oracleOnline) {
+      await callApi(editId ? "/api/barbeiros/atualizar" : "/api/barbeiros", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    } else {
+      if (editId) DEMO.atualizarBarbeiro(payload);
+      else DEMO.cadastrarBarbeiro(payload);
+    }
+    closeModal("modal-barbeiro");
+    showToast(true, editId ? "Barbeiro atualizado com sucesso." : `Barbeiro "${payload.nome.trim()}" cadastrado.`);
+    await refreshDashboard();
+  } catch (err) {
+    showErr(err);
+    await refreshDashboard();
+  }
+}
+
+function openServicoModal(editId) {
+  const s = editId ? APP.state.servicos.find((x) => x.id_servico === editId) : null;
+  document.getElementById("srv-edit-id").value = s ? String(s.id_servico) : "";
+  document.getElementById("srv-modal-title").textContent = s ? `Editar Servico — ${s.nome}` : "Cadastrar Servico — HostBarber";
+  document.getElementById("srv-categoria").disabled = Boolean(s);
+  if (s && s.id_categoria) document.getElementById("srv-categoria").value = String(s.id_categoria);
+  document.getElementById("srv-nome").value = s ? s.nome : "";
+  document.getElementById("srv-nome").disabled = Boolean(s);
+  document.getElementById("srv-preco").value = s ? String(s.preco) : "45";
+  document.getElementById("srv-duracao").value = s ? String(s.duracao_minutos) : "30";
+  document.getElementById("srv-ativo").value = s ? s.ativo : "S";
+  document.getElementById("modal-servico").classList.add("open");
+}
+
+async function salvarServico() {
+  const editId = document.getElementById("srv-edit-id").value;
+  const payload = {
+    id_categoria: Number(document.getElementById("srv-categoria").value),
+    nome: document.getElementById("srv-nome").value,
+    preco: Number(document.getElementById("srv-preco").value),
+    duracao_minutos: Number(document.getElementById("srv-duracao").value),
+    ativo: document.getElementById("srv-ativo").value,
+  };
+  if (editId) payload.id_servico = Number(editId);
+
+  try {
+    if (APP.oracleOnline) {
+      await callApi(editId ? "/api/servicos/atualizar" : "/api/servicos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    } else {
+      if (editId) DEMO.atualizarServico(payload);
+      else DEMO.cadastrarServico(payload);
+    }
+    closeModal("modal-servico");
+    showToast(true, editId ? "Servico atualizado no catalogo." : `Servico "${payload.nome.trim()}" adicionado ao catalogo.`);
+    await refreshDashboard();
+  } catch (err) {
+    showErr(err);
+    await refreshDashboard();
+  }
+}
+
 // ==================== RELATORIOS & HISTORICO ====================
 function renderSqlButtons() {
   const box = document.getElementById("sql-query-buttons");
@@ -1267,6 +1579,7 @@ async function runSqlQuery(qid, silent) {
   });
   try {
     const d = APP.oracleOnline ? await callApi(`/api/consulta?id=${encodeURIComponent(qid)}`) : DEMO.consulta(qid);
+    APP.ui.lastReportResult = { columns: d.columns, rows: d.rows };
     document.getElementById("sql-query-meta").textContent = `${d.titulo} (${d.rows.length} registro(s))`;
     document.getElementById("sql-result-head").innerHTML = "<tr>" + d.columns.map((c) => `<th>${c}</th>`).join("") + "</tr>";
     document.getElementById("sql-result-body").innerHTML = d.rows
@@ -1276,6 +1589,24 @@ async function runSqlQuery(qid, silent) {
   } catch (err) {
     showErr(err);
   }
+}
+
+function exportReportCsv() {
+  const { columns, rows } = APP.ui.lastReportResult;
+  if (!columns.length || !rows.length) {
+    showToast(false, "Nao ha dados no relatorio atual para exportar.");
+    return;
+  }
+  const csvLines = [
+    columns.join(","),
+    ...rows.map((r) => columns.map((c) => `"${String(r[c] ?? "").replace(/"/g, '""')}"`).join(",")),
+  ];
+  const blob = new Blob([csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = `${APP.ui.currentQueryId}.csv`;
+  link.click();
+  URL.revokeObjectURL(link.href);
 }
 
 function renderLogs() {
@@ -1298,41 +1629,6 @@ function renderLogs() {
     `
     )
     .join("");
-}
-
-// ==================== CLIENTE MODAL & HELPERS ====================
-function openClienteModal() {
-  document.getElementById("cli-nome").value = "";
-  document.getElementById("cli-tel").value = "";
-  document.getElementById("cli-email").value = "";
-  document.getElementById("cli-cpf").value = "";
-  document.getElementById("modal-cliente").classList.add("open");
-}
-
-async function salvarNovoCliente() {
-  const payload = {
-    nome: document.getElementById("cli-nome").value,
-    telefone: document.getElementById("cli-tel").value,
-    email: document.getElementById("cli-email").value,
-    cpf: document.getElementById("cli-cpf").value,
-  };
-  try {
-    if (APP.oracleOnline) {
-      await callApi("/api/clientes", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-    } else {
-      DEMO.cadastrarCliente(payload);
-    }
-    closeModal("modal-cliente");
-    showToast(true, `Cliente "${payload.nome.trim()}" cadastrado com sucesso.`);
-    await refreshDashboard();
-  } catch (err) {
-    showErr(err);
-    await refreshDashboard();
-  }
 }
 
 function closeModal(id) {

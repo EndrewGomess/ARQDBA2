@@ -1252,6 +1252,40 @@ tr:hover td {
   flex-wrap: wrap;
 }
 
+.pay-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.pay-card {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 13px 15px;
+}
+
+.pay-card .pay-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.pay-card .pay-val {
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--teal);
+  margin-top: 4px;
+}
+
+.pay-card .pay-qty {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
 /* ==================== RESPONSIVE ==================== */
 @media (max-width: 1024px) {
   .featured-grid {

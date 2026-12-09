@@ -255,9 +255,12 @@ def fetch_dashboard_oracle() -> dict[str, Any]:
             )
             barbeiros = fetch_all_dicts(cur)
 
+            cur.execute("SELECT id_categoria, nome, descricao FROM TB_CATEGORIA_SERVICO ORDER BY nome")
+            categorias = fetch_all_dicts(cur)
+
             cur.execute(
                 """
-                SELECT s.id_servico, s.nome, c.nome AS categoria, s.preco, s.duracao_minutos, s.ativo
+                SELECT s.id_servico, s.id_categoria, s.nome, c.nome AS categoria, s.preco, s.duracao_minutos, s.ativo
                   FROM TB_SERVICO s
                   JOIN TB_CATEGORIA_SERVICO c ON c.id_categoria = s.id_categoria
                  ORDER BY c.nome, s.nome
@@ -303,6 +306,7 @@ def fetch_dashboard_oracle() -> dict[str, Any]:
         "agenda": agenda,
         "clientes": clientes,
         "barbeiros": barbeiros,
+        "categorias": categorias,
         "servicos": servicos,
         "faturamento": faturamento,
         "logs": logs,
@@ -439,6 +443,118 @@ def oracle_cadastrar_cliente(
         raise
 
 
+def oracle_atualizar_cliente(
+    id_cliente: int, nome: str, telefone: str, email: str | None = None, cpf: str | None = None
+) -> None:
+    try:
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    UPDATE TB_CLIENTE
+                       SET nome = :1, telefone = :2, email = :3, cpf = :4
+                     WHERE id_cliente = :5
+                    """,
+                    [
+                        nome.strip(),
+                        telefone.strip(),
+                        email.strip() if email and email.strip() else None,
+                        cpf.strip() if cpf and cpf.strip() else None,
+                        int(id_cliente),
+                    ],
+                )
+                conn.commit()
+    except Exception as exc:
+        _raise_oracle_error(exc, "UPDATE TB_CLIENTE")
+        raise
+
+
+def oracle_cadastrar_barbeiro(
+    nome: str, telefone: str, percentual_comissao: float, ativo: str = "S"
+) -> int:
+    try:
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                out_id = cur.var(int)
+                cur.execute(
+                    """
+                    INSERT INTO TB_BARBEIRO (nome, telefone, percentual_comissao, ativo)
+                    VALUES (:1, :2, :3, :4)
+                    RETURNING id_barbeiro INTO :5
+                    """,
+                    [nome.strip(), telefone.strip(), float(percentual_comissao), ativo, out_id],
+                )
+                conn.commit()
+                val = out_id.getvalue()
+                return int(val[0] if isinstance(val, list) else val)
+    except Exception as exc:
+        _raise_oracle_error(exc, "INSERT TB_BARBEIRO")
+        raise
+
+
+def oracle_atualizar_barbeiro(
+    id_barbeiro: int, percentual_comissao: float, ativo: str
+) -> None:
+    try:
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    UPDATE TB_BARBEIRO
+                       SET percentual_comissao = :1, ativo = :2
+                     WHERE id_barbeiro = :3
+                    """,
+                    [float(percentual_comissao), ativo, int(id_barbeiro)],
+                )
+                conn.commit()
+    except Exception as exc:
+        _raise_oracle_error(exc, "UPDATE TB_BARBEIRO")
+        raise
+
+
+def oracle_cadastrar_servico(
+    id_categoria: int, nome: str, preco: float, duracao_minutos: int, ativo: str = "S"
+) -> int:
+    try:
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                out_id = cur.var(int)
+                cur.execute(
+                    """
+                    INSERT INTO TB_SERVICO (id_categoria, nome, preco, duracao_minutos, ativo)
+                    VALUES (:1, :2, :3, :4, :5)
+                    RETURNING id_servico INTO :6
+                    """,
+                    [int(id_categoria), nome.strip(), float(preco), int(duracao_minutos), ativo, out_id],
+                )
+                conn.commit()
+                val = out_id.getvalue()
+                return int(val[0] if isinstance(val, list) else val)
+    except Exception as exc:
+        _raise_oracle_error(exc, "INSERT TB_SERVICO")
+        raise
+
+
+def oracle_atualizar_servico(
+    id_servico: int, preco: float, duracao_minutos: int, ativo: str
+) -> None:
+    try:
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    UPDATE TB_SERVICO
+                       SET preco = :1, duracao_minutos = :2, ativo = :3
+                     WHERE id_servico = :4
+                    """,
+                    [float(preco), int(duracao_minutos), ativo, int(id_servico)],
+                )
+                conn.commit()
+    except Exception as exc:
+        _raise_oracle_error(exc, "UPDATE TB_SERVICO")
+        raise
+
+
 def oracle_executar_consulta(qid: str) -> dict[str, Any]:
     qinfo = ANALYTICAL_QUERIES[qid]
     try:
@@ -506,14 +622,19 @@ class DemoBarbeariaStore:
             }
             for i, nome in enumerate(nomes_b, start=1)
         ]
+        self.categorias = [
+            {"id_categoria": 1, "nome": "Cabelo", "descricao": "Cortes e acabamentos"},
+            {"id_categoria": 2, "nome": "Barba", "descricao": "Modelagem e barboterapia"},
+            {"id_categoria": 3, "nome": "Cuidados", "descricao": "Tratamentos e sobrancelha"},
+        ]
         self.servicos = [
-            {"id_servico": 1, "nome": "Corte tradicional", "categoria": "Cabelo", "preco": 40.0, "duracao_minutos": 30, "ativo": "S"},
-            {"id_servico": 2, "nome": "Corte degrade", "categoria": "Cabelo", "preco": 50.0, "duracao_minutos": 40, "ativo": "S"},
-            {"id_servico": 3, "nome": "Barba completa", "categoria": "Barba", "preco": 30.0, "duracao_minutos": 20, "ativo": "S"},
-            {"id_servico": 4, "nome": "Sobrancelha", "categoria": "Cuidados", "preco": 15.0, "duracao_minutos": 10, "ativo": "S"},
-            {"id_servico": 5, "nome": "Hidratacao", "categoria": "Cuidados", "preco": 25.0, "duracao_minutos": 20, "ativo": "S"},
-            {"id_servico": 6, "nome": "Acabamento", "categoria": "Cabelo", "preco": 20.0, "duracao_minutos": 15, "ativo": "S"},
-            {"id_servico": 7, "nome": "Coloracao descontinuada", "categoria": "Cabelo", "preco": 80.0, "duracao_minutos": 60, "ativo": "N"},
+            {"id_servico": 1, "id_categoria": 1, "nome": "Corte tradicional", "categoria": "Cabelo", "preco": 40.0, "duracao_minutos": 30, "ativo": "S"},
+            {"id_servico": 2, "id_categoria": 1, "nome": "Corte degrade", "categoria": "Cabelo", "preco": 50.0, "duracao_minutos": 40, "ativo": "S"},
+            {"id_servico": 3, "id_categoria": 2, "nome": "Barba completa", "categoria": "Barba", "preco": 30.0, "duracao_minutos": 20, "ativo": "S"},
+            {"id_servico": 4, "id_categoria": 3, "nome": "Sobrancelha", "categoria": "Cuidados", "preco": 15.0, "duracao_minutos": 10, "ativo": "S"},
+            {"id_servico": 5, "id_categoria": 3, "nome": "Hidratacao", "categoria": "Cuidados", "preco": 25.0, "duracao_minutos": 20, "ativo": "S"},
+            {"id_servico": 6, "id_categoria": 1, "nome": "Acabamento", "categoria": "Cabelo", "preco": 20.0, "duracao_minutos": 15, "ativo": "S"},
+            {"id_servico": 7, "id_categoria": 1, "nome": "Coloracao descontinuada", "categoria": "Cabelo", "preco": 80.0, "duracao_minutos": 60, "ativo": "N"},
         ]
         seed_ag = [
             (1, 1, base - timedelta(days=1) + timedelta(hours=9), [1, 3], "CONCLUIDO", 5.0, "PIX"),
@@ -526,6 +647,10 @@ class DemoBarbeariaStore:
             (8, 3, base + timedelta(hours=14), [1, 4], "AGENDADO", 0.0, None),
             (9, 2, base + timedelta(hours=11), [6], "CANCELADO", 0.0, None),
             (10, 3, base + timedelta(hours=15), [5, 6], "AGENDADO", 0.0, None),
+            (1, 1, datetime(2026, 12, 8, 10, 0), [2, 3], "AGENDADO", 0.0, None),
+            (3, 2, datetime(2026, 12, 8, 15, 0), [1, 5], "AGENDADO", 0.0, None),
+            (6, 3, datetime(2026, 12, 10, 14, 0), [3, 4], "AGENDADO", 0.0, None),
+            (9, 1, datetime(2026, 12, 12, 11, 0), [1], "AGENDADO", 0.0, None),
         ]
         self.agendamentos: list[dict[str, Any]] = []
         self.itens: list[dict[str, Any]] = []
@@ -714,6 +839,7 @@ class DemoBarbeariaStore:
             "agenda": agenda,
             "clientes": sorted(copy.deepcopy(self.clientes), key=lambda x: x["nome"]),
             "barbeiros": sorted(copy.deepcopy(self.barbeiros), key=lambda x: x["nome"]),
+            "categorias": copy.deepcopy(self.categorias),
             "servicos": sorted(
                 copy.deepcopy(self.servicos), key=lambda x: (x["categoria"], x["nome"])
             ),
@@ -957,6 +1083,107 @@ class DemoBarbeariaStore:
             }
         )
         return cid
+
+    def atualizar_cliente(
+        self, id_cliente: int, nome: str, telefone: str, email: str | None = None, cpf: str | None = None
+    ) -> None:
+        cli = next((c for c in self.clientes if c["id_cliente"] == id_cliente), None)
+        if not cli:
+            self._fail(-1403, "Cliente nao encontrado.", "UPDATE TB_CLIENTE")
+        assert cli is not None
+        nome_c = nome.strip()
+        tel_c = telefone.strip()
+        email_c = email.strip() if email and email.strip() else None
+        cpf_c = cpf.strip() if cpf and cpf.strip() else None
+        if not nome_c or not tel_c:
+            self._fail(-1400, "Nome e telefone sao obrigatorios.", "UPDATE TB_CLIENTE")
+        if any(c["id_cliente"] != id_cliente and c["telefone"] == tel_c for c in self.clientes):
+            self._fail(-1, "restricao exclusiva (UK_CLIENTE_TELEFONE) violada.", "UPDATE TB_CLIENTE")
+        if email_c and any(c["id_cliente"] != id_cliente and c["email"] == email_c for c in self.clientes):
+            self._fail(-1, "restricao exclusiva (UK_CLIENTE_EMAIL) violada.", "UPDATE TB_CLIENTE")
+        if cpf_c and any(c["id_cliente"] != id_cliente and c["cpf"] == cpf_c for c in self.clientes):
+            self._fail(-1, "restricao exclusiva (UK_CLIENTE_CPF) violada.", "UPDATE TB_CLIENTE")
+        cli["nome"] = nome_c
+        cli["telefone"] = tel_c
+        cli["email"] = email_c
+        cli["cpf"] = cpf_c
+
+    def cadastrar_barbeiro(
+        self, nome: str, telefone: str, percentual_comissao: float, ativo: str = "S"
+    ) -> int:
+        nome_b = nome.strip()
+        tel_b = telefone.strip()
+        com = float(percentual_comissao)
+        if not nome_b or not tel_b:
+            self._fail(-1400, "Nome e telefone sao obrigatorios.", "INSERT TB_BARBEIRO")
+        if com < 0 or com > 100:
+            self._fail(-2290, "Comissao deve estar entre 0% e 100%.", "INSERT TB_BARBEIRO")
+        bid = max((b["id_barbeiro"] for b in self.barbeiros), default=0) + 1
+        self.barbeiros.append(
+            {
+                "id_barbeiro": bid,
+                "nome": nome_b,
+                "telefone": tel_b,
+                "percentual_comissao": com,
+                "ativo": "N" if ativo == "N" else "S",
+            }
+        )
+        return bid
+
+    def atualizar_barbeiro(
+        self, id_barbeiro: int, percentual_comissao: float, ativo: str
+    ) -> None:
+        b = next((x for x in self.barbeiros if x["id_barbeiro"] == id_barbeiro), None)
+        if not b:
+            self._fail(-1403, "Barbeiro nao encontrado.", "UPDATE TB_BARBEIRO")
+        assert b is not None
+        com = float(percentual_comissao)
+        if com < 0 or com > 100:
+            self._fail(-2290, "Comissao deve estar entre 0% e 100%.", "UPDATE TB_BARBEIRO")
+        b["percentual_comissao"] = com
+        b["ativo"] = "N" if ativo == "N" else "S"
+
+    def cadastrar_servico(
+        self, id_categoria: int, nome: str, preco: float, duracao_minutos: int, ativo: str = "S"
+    ) -> int:
+        cat = next((c for c in self.categorias if c["id_categoria"] == id_categoria), None)
+        nome_s = nome.strip()
+        p = float(preco)
+        d = int(duracao_minutos)
+        if not cat or not nome_s:
+            self._fail(-1400, "Categoria e nome do servico sao obrigatorios.", "INSERT TB_SERVICO")
+        if any(s["nome"].lower() == nome_s.lower() for s in self.servicos):
+            self._fail(-1, "restricao exclusiva (UK_SERVICO_NOME) violada.", "INSERT TB_SERVICO")
+        if p <= 0 or d <= 0:
+            self._fail(-2290, "Preco e duracao devem ser maiores que zero.", "INSERT TB_SERVICO")
+        sid = max((s["id_servico"] for s in self.servicos), default=0) + 1
+        self.servicos.append(
+            {
+                "id_servico": sid,
+                "id_categoria": id_categoria,
+                "nome": nome_s,
+                "categoria": cat["nome"],
+                "preco": p,
+                "duracao_minutos": d,
+                "ativo": "N" if ativo == "N" else "S",
+            }
+        )
+        return sid
+
+    def atualizar_servico(
+        self, id_servico: int, preco: float, duracao_minutos: int, ativo: str
+    ) -> None:
+        s = next((x for x in self.servicos if x["id_servico"] == id_servico), None)
+        if not s:
+            self._fail(-1403, "Servico nao encontrado.", "UPDATE TB_SERVICO")
+        assert s is not None
+        p = float(preco)
+        d = int(duracao_minutos)
+        if p <= 0 or d <= 0:
+            self._fail(-2290, "Preco e duracao devem ser maiores que zero.", "UPDATE TB_SERVICO")
+        s["preco"] = p
+        s["duracao_minutos"] = d
+        s["ativo"] = "N" if ativo == "N" else "S"
 
     def executar_consulta(self, qid: str) -> dict[str, Any]:
         qinfo = ANALYTICAL_QUERIES[qid]

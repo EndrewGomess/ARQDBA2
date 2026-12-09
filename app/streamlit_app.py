@@ -1,14 +1,16 @@
-"""Interface Web Streamlit da Barbearia ARQDBA2 (Oracle Database & PL/SQL).
+"""Interface HostBarber em Streamlit integrada ao Oracle Database & PL/SQL.
 
-Padrao operacional de barbearia:
-- Navegacao lateral fixa (Painel do Dia, Agenda & Atendimentos, Novo Agendamento,
-  Caixa & Comissoes, Clientes & Catalogo, Consultas SQL & Auditoria)
-- Identidade visual escura e dourada (#0F1115 / #171A21 / #D4A353)
-- Integracao direta com python-oracledb para Views, Functions, Procedures e Triggers
+Segue integralmente o modelo visual e operacional do prototipo HostBarber:
+- Cabecalho escuro (#141518) com identidade HostBarber e navegacao limpa
+- Vitrine clara (#FFFFFF) com destaques em teal (#0099AD)
+- Hero da unidade unica, cards da equipe com fotos, sessoes pendentes com imagens
+- Calendario mensal interativo para dias posteriores e agendamento rapido
+- Escopo completo: Reserva, Ciclo de OS, Caixa & Comissoes, Clientes/Barbeiros/Servicos e Relatorios
 """
 
 from __future__ import annotations
 
+import calendar
 import sys
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
@@ -20,6 +22,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 APP_DIR = Path(__file__).resolve().parent
+IMG_DIR = APP_DIR / "static" / "img"
 if str(APP_DIR) not in sys.path:
     sys.path.insert(0, str(APP_DIR))
 
@@ -29,7 +32,12 @@ from barbearia_service import (  # noqa: E402
     DemoBarbeariaStore,
     check_oracle_health,
     fetch_dashboard_oracle,
+    oracle_atualizar_barbeiro,
+    oracle_atualizar_cliente,
+    oracle_atualizar_servico,
+    oracle_cadastrar_barbeiro,
     oracle_cadastrar_cliente,
+    oracle_cadastrar_servico,
     oracle_calcular_comissao_barbeiro,
     oracle_calcular_total_agendamento,
     oracle_cancelar_atendimento,
@@ -41,225 +49,202 @@ from barbearia_service import (  # noqa: E402
 
 
 st.set_page_config(
-    page_title="Barbearia ARQDBA2 — Gestao & Agenda",
+    page_title="HostBarber — Gestao & Agendamento de Barbearia",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
-# ------------------------------------------------------------------------------
-# ESTILOS CSS (BARBEARIA CLASSICA DARK & GOLD)
-# ------------------------------------------------------------------------------
-CUSTOM_CSS = """
+BARBER_IMAGES = [
+    ("barber_fade_cut.jpg", "Cortes Degrade & Tesoura", "5.0", 142),
+    ("barber_beard_trim.jpg", "Barba Terapia & Navalha", "5.0", 98),
+    ("barber_portrait_marcos.jpg", "Visagismo & Hidratacao", "4.9", 116),
+    ("barber_portrait_pedro.jpg", "Cortes Classicos", "4.8", 64),
+]
+
+SERVICE_IMAGES = {
+    "Corte tradicional": "barber_classic_cut.jpg",
+    "Corte degrade": "barber_fade_cut.jpg",
+    "Barba completa": "barber_beard_trim.jpg",
+    "Sobrancelha": "barber_grooming_care.jpg",
+    "Hidratacao": "barber_grooming_care.jpg",
+    "Acabamento": "barber_tools_heritage.jpg",
+    "Coloracao descontinuada": "barber_shop_interior.jpg",
+}
+
+MONTH_NAMES = [
+    "Janeiro", "Fevereiro", "Marco", "Abril", "Maio", "Junho",
+    "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
+]
+QUICK_SLOTS = ["09:00", "10:00", "11:00", "14:00", "15:00", "16:00", "17:00", "18:00"]
+
+REPORT_TITLES = {
+    "q1_faturamento_pagamento": "1. Faturamento por Barbeiro e Pagamento",
+    "q2_desempenho_servicos": "2. Desempenho dos Servicos",
+    "q3_clientes_acima_media": "3. Clientes Acima da Media",
+    "q4_clientes_sem_agenda_futura": "4. Clientes Sem Agenda Aberta",
+    "q5_receita_realizada_vs_cancelada": "5. Receita Realizada vs Cancelada",
+}
+
+HOSTBARBER_CSS = """
 <style>
   .block-container {
-    padding-top: 1.4rem;
+    padding-top: 1rem;
     padding-bottom: 2.5rem;
-    max-width: 1380px;
+    max-width: 1280px;
   }
-  [data-testid="stSidebar"] {
-    background-color: #13161D;
-    border-right: 1px solid #252A34;
-  }
-  .brand-box {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 4px 0 12px 0;
-    border-bottom: 1px solid #252A34;
-    margin-bottom: 12px;
-  }
-  .brand-badge {
-    width: 42px;
-    height: 42px;
-    border-radius: 10px;
-    background: linear-gradient(135deg, #D4A353 0%, #9A712C 100%);
-    color: #0F1115;
-    font-weight: 800;
-    font-size: 17px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    letter-spacing: 0.5px;
-    flex-shrink: 0;
-  }
-  .brand-title {
-    font-size: 16px;
-    font-weight: 700;
-    color: #F8FAFC;
-    line-height: 1.2;
-  }
-  .brand-sub {
-    font-size: 12px;
-    color: #94A3B8;
-    margin-top: 2px;
-  }
-  .page-header {
+  .hb-header {
+    background: #141518;
+    color: #FFFFFF;
+    border-radius: 12px;
+    padding: 16px 22px;
+    margin-bottom: 14px;
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 1rem;
-    padding-bottom: 0.75rem;
-    border-bottom: 1px solid #252A34;
-  }
-  .page-title {
-    font-size: 1.65rem;
-    font-weight: 700;
-    color: #F8FAFC;
-    margin: 0;
-    line-height: 1.2;
-  }
-  .page-subtitle {
-    font-size: 0.9rem;
-    color: #94A3B8;
-    margin-top: 4px;
-  }
-  .source-pill {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 12px;
-    padding: 5px 11px;
-    border-radius: 999px;
-    background: #171A21;
-    border: 1px solid #2C323F;
-    color: #CBD5E1;
-  }
-  .source-pill.ok { border-color: #1E5631; color: #86EFAC; background: #102418; }
-  .source-pill.demo { border-color: #8A6220; color: #FDE68A; background: #221B10; }
-  .source-pill.err { border-color: #7F1D1D; color: #FCA5A5; background: #261417; }
-
-  .console-box {
-    background: #171A21;
-    border: 1px solid #282D38;
-    border-left: 4px solid #D4A353;
-    border-radius: 8px;
-    padding: 10px 14px;
-    margin-bottom: 1rem;
-    display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    font-size: 13px;
   }
-  .console-box.ok { border-left-color: #22C55E; }
-  .console-box.err { border-left-color: #EF4444; background: #231518; }
-  .console-code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  .hb-brand {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .hb-logo {
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    color: #FFFFFF;
+  }
+  .hb-dot { color: #0099AD; }
+  .hb-sub {
     font-size: 11px;
-    padding: 2px 8px;
-    border-radius: 5px;
-    background: #0F1115;
-    border: 1px solid #2E3440;
-    color: #E2E8F0;
-    white-space: nowrap;
+    font-weight: 700;
+    color: #9CA3AF;
+    text-transform: uppercase;
+    letter-spacing: 0.9px;
   }
-
+  .hb-pill {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: #1E2025;
+    border: 1px solid #323640;
+    color: #E5E7EB;
+  }
+  .hb-pill.ok { border-color: #16A34A; color: #86EFAC; }
+  .hb-pill.demo { border-color: #D97706; color: #FDE68A; }
+  .hb-eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: #0099AD;
+    margin-bottom: 4px;
+  }
+  .hb-hero-title {
+    font-size: 26px;
+    font-weight: 800;
+    color: #16181D;
+    line-height: 1.2;
+    margin: 0 0 8px 0;
+  }
+  .hb-hero-desc {
+    font-size: 14px;
+    color: #4B5563;
+    margin-bottom: 12px;
+  }
+  .status-badge {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .status-AGENDADO { background: #DBEAFE; color: #2563EB; }
+  .status-EM_ANDAMENTO { background: #FEF3C7; color: #D97706; }
+  .status-CONCLUIDO { background: #DCFCE7; color: #16A34A; }
+  .status-CANCELADO { background: #FEE2E2; color: #DC2626; }
   [data-testid="stMetric"] {
-    background-color: #171A21;
-    border: 1px solid #262B36;
+    background-color: #F7F8FA;
+    border: 1px solid #E5E7EB;
     border-radius: 10px;
-    padding: 14px 16px;
+    padding: 12px 14px;
   }
   [data-testid="stMetricLabel"] {
     font-size: 11px;
     text-transform: uppercase;
     letter-spacing: 0.35px;
-    color: #94A3B8;
+    color: #6B7280;
   }
   [data-testid="stMetricValue"] {
-    color: #D4A353;
-    font-weight: 700;
+    color: #0099AD;
+    font-weight: 800;
     font-size: 1.45rem;
-  }
-
-  .status-badge {
-    display: inline-block;
-    padding: 3px 10px;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.3px;
-  }
-  .status-AGENDADO { background: rgba(59, 130, 246, 0.18); color: #93C5FD; border: 1px solid rgba(59, 130, 246, 0.35); }
-  .status-EM_ANDAMENTO { background: rgba(245, 158, 11, 0.18); color: #FCD34D; border: 1px solid rgba(245, 158, 11, 0.35); }
-  .status-CONCLUIDO { background: rgba(34, 197, 94, 0.18); color: #86EFAC; border: 1px solid rgba(34, 197, 94, 0.35); }
-  .status-CANCELADO { background: rgba(239, 68, 68, 0.16); color: #FCA5A5; border: 1px solid rgba(239, 68, 68, 0.35); }
-
-  .os-time {
-    font-size: 17px;
-    font-weight: 700;
-    color: #F8FAFC;
-  }
-  .os-date {
-    font-size: 12px;
-    color: #94A3B8;
-  }
-  .os-title {
-    font-size: 15px;
-    font-weight: 700;
-    color: #F8FAFC;
-    margin-bottom: 2px;
-  }
-  .os-meta {
-    font-size: 13px;
-    color: #94A3B8;
-  }
-  .os-price {
-    font-size: 16px;
-    font-weight: 700;
-    color: #D4A353;
-  }
-  .summary-card {
-    background: #171A21;
-    border: 1px solid #2D3340;
-    border-top: 3px solid #D4A353;
-    border-radius: 10px;
-    padding: 16px;
   }
 </style>
 """
-st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
-
-
-# ------------------------------------------------------------------------------
-# UTILITARIOS E ESTADO DE SESSAO
-# ------------------------------------------------------------------------------
+st.markdown(HOSTBARBER_CSS, unsafe_allow_html=True)
 
 
 def fmt_brl(value: Any) -> str:
     if value is None:
         return "-"
     num = float(value)
-    formatted = f"{num:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
-    return f"R$ {formatted}"
+    return "R$ " + f"{num:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def get_service_img(service_name: str, category: str) -> str:
+    fname = SERVICE_IMAGES.get(service_name)
+    if not fname:
+        if category == "Barba":
+            fname = "barber_beard_trim.jpg"
+        elif category == "Cuidados":
+            fname = "barber_grooming_care.jpg"
+        else:
+            fname = "barber_classic_cut.jpg"
+    return str(IMG_DIR / fname)
+
+
+def get_session_img(ag: dict[str, Any]) -> str:
+    resumo = (ag.get("servicos_resumo") or "").lower()
+    if "barba" in resumo:
+        fname = "barber_beard_trim.jpg"
+    elif "degrade" in resumo:
+        fname = "barber_fade_cut.jpg"
+    elif "hidratacao" in resumo or "sobrancelha" in resumo:
+        fname = "barber_grooming_care.jpg"
+    elif "acabamento" in resumo:
+        fname = "barber_tools_heritage.jpg"
+    elif "corte tradicional" in resumo:
+        fname = "barber_classic_cut.jpg"
+    else:
+        idx = max(0, int(ag.get("id_barbeiro") or 1) - 1)
+        fname = BARBER_IMAGES[idx % len(BARBER_IMAGES)][0]
+    return str(IMG_DIR / fname)
 
 
 def init_state() -> None:
     if "demo_store" not in st.session_state:
         st.session_state.demo_store = DemoBarbeariaStore()
     if "use_demo_mode" not in st.session_state:
-        st.session_state.use_demo_mode = False
-    if "console" not in st.session_state:
-        st.session_state.console = {
-            "kind": "idle",
-            "msg": "Pronto. Execute qualquer acao para acompanhar o retorno das procedures, functions e triggers.",
-            "code": "IDLE",
-        }
-    if "selected_query" not in st.session_state:
-        st.session_state.selected_query = next(iter(ANALYTICAL_QUERIES.keys()))
+        st.session_state.use_demo_mode = True
+    if "toast" not in st.session_state:
+        st.session_state.toast = None
+    if "nav_page" not in st.session_state:
+        st.session_state.nav_page = "Barbearia & Servicos"
+    if "cal_year" not in st.session_state:
+        st.session_state.cal_year = 2026
+    if "cal_month" not in st.session_state:
+        st.session_state.cal_month = 12
+    if "selected_day" not in st.session_state:
+        st.session_state.selected_day = date(2026, 12, 8)
+    if "filter_barber_id" not in st.session_state:
+        st.session_state.filter_barber_id = None
 
 
-def set_console(kind: str, msg: str, code: str) -> None:
-    st.session_state.console = {"kind": kind, "msg": msg, "code": code}
-
-
-def handle_business_error(exc: BarbeariaBusinessError) -> None:
-    log_suffix = f" (gravado em TB_LOG_AUDITORIA #{exc.id_log})" if exc.id_log else ""
-    set_console("err", f"{exc.ora_code}: {exc.message}{log_suffix}", exc.ora_code)
-
-
-def is_demo_active(health: dict[str, Any]) -> bool:
-    return bool(st.session_state.use_demo_mode and not health["ok"])
+def set_toast(ok: bool, msg: str) -> None:
+    st.session_state.toast = {"ok": ok, "msg": msg}
 
 
 def get_backend_actions(demo_mode: bool) -> dict[str, Any]:
@@ -274,6 +259,11 @@ def get_backend_actions(demo_mode: bool) -> dict[str, Any]:
             "cancelar_atendimento": store.cancelar_atendimento,
             "concluir_atendimento": store.concluir_atendimento,
             "cadastrar_cliente": store.cadastrar_cliente,
+            "atualizar_cliente": store.atualizar_cliente,
+            "cadastrar_barbeiro": store.cadastrar_barbeiro,
+            "atualizar_barbeiro": store.atualizar_barbeiro,
+            "cadastrar_servico": store.cadastrar_servico,
+            "atualizar_servico": store.atualizar_servico,
             "executar_consulta": store.executar_consulta,
         }
     return {
@@ -285,54 +275,141 @@ def get_backend_actions(demo_mode: bool) -> dict[str, Any]:
         "cancelar_atendimento": oracle_cancelar_atendimento,
         "concluir_atendimento": oracle_concluir_atendimento,
         "cadastrar_cliente": oracle_cadastrar_cliente,
+        "atualizar_cliente": oracle_atualizar_cliente,
+        "cadastrar_barbeiro": oracle_cadastrar_barbeiro,
+        "atualizar_barbeiro": oracle_atualizar_barbeiro,
+        "cadastrar_servico": oracle_cadastrar_servico,
+        "atualizar_servico": oracle_atualizar_servico,
         "executar_consulta": oracle_executar_consulta,
     }
 
 
-def style_plotly_fig(fig: go.Figure, height: int = 340) -> go.Figure:
+def style_plotly_fig(fig: go.Figure, height: int = 290) -> go.Figure:
     fig.update_layout(
         height=height,
-        paper_bgcolor="#171A21",
-        plot_bgcolor="#171A21",
-        font=dict(color="#E2E8F0", size=12),
-        margin=dict(l=16, r=16, t=38, b=20),
-        legend=dict(
-            orientation="h",
-            yanchor="bottom",
-            y=1.02,
-            xanchor="right",
-            x=1,
-            bgcolor="rgba(0,0,0,0)",
-        ),
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FFFFFF",
+        font=dict(color="#16181D", size=12),
+        margin=dict(l=16, r=16, t=34, b=16),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
     )
-    fig.update_xaxes(showgrid=False, linecolor="#2B313D", automargin=True)
-    fig.update_yaxes(
-        gridcolor="#232833", zerolinecolor="#2B313D", automargin=True
-    )
+    fig.update_xaxes(showgrid=False, linecolor="#E5E7EB", automargin=True)
+    fig.update_yaxes(gridcolor="#F1F5F9", zerolinecolor="#E5E7EB", automargin=True)
     return fig
 
 
 # ------------------------------------------------------------------------------
-# DIALOGS DE OPERACAO DA BARBEARIA (CHECKOUT PDV E CANCELAMENTO)
+# DIALOGS DE OPERACAO HOSTBARBER
 # ------------------------------------------------------------------------------
 
 
-@st.dialog("Concluir & Quitar Atendimento (PDV)", width="medium")
-def dialog_concluir_atendimento(ag: dict[str, Any], actions: dict[str, Any]) -> None:
-    st.markdown(
-        f"**Ordem de Servico #{ag['id_agendamento']}** — {ag['cliente_nome']} "
-        f"com **{ag['barbeiro_nome']}**"
-    )
-    st.caption(
-        f"Horario: {ag['data_formatada']} {ag['hora_inicio']} - {ag['hora_fim']} · "
-        f"Servicos: {ag.get('servicos_resumo') or '-'}"
-    )
+@st.dialog("Reservar Horario — HostBarber", width="medium")
+def dialog_reservar(
+    data: dict[str, Any],
+    actions: dict[str, Any],
+    default_barber_id: int | None = None,
+    default_service_id: int | None = None,
+    default_dt: datetime | None = None,
+) -> None:
+    clientes = data["clientes"]
+    barbeiros = data["barbeiros"]
+    servicos = data["servicos"]
+    agenda = data["agenda"]
 
+    c1, c2 = st.columns(2)
+    with c1:
+        cli_map = {f"{c['nome']} ({c['telefone']})": c for c in clientes}
+        sel_cli = cli_map[st.selectbox("Cliente", options=list(cli_map.keys()))]
+    with c2:
+        barb_opts = list(barbeiros)
+        b_labels = [
+            f"{b['nome']}" + (" (Indisponivel)" if b["ativo"] == "N" else "")
+            for b in barb_opts
+        ]
+        default_b_idx = 0
+        if default_barber_id is not None:
+            for idx, b in enumerate(barb_opts):
+                if b["id_barbeiro"] == default_barber_id:
+                    default_b_idx = idx
+                    break
+        sel_b_idx = st.selectbox(
+            "Barbeiro", options=range(len(barb_opts)), format_func=lambda i: b_labels[i], index=default_b_idx
+        )
+        sel_barb = barb_opts[sel_b_idx]
+
+    dt_init = default_dt or datetime.combine(st.session_state.selected_day, time(14, 0))
+    d1, d2 = st.columns(2)
+    with d1:
+        dt_date = st.date_input("Data", value=dt_init.date())
+    with d2:
+        dt_time = st.time_input("Horario de Inicio", value=dt_init.time(), step=900)
+
+    ocupados = [
+        a
+        for a in agenda
+        if a["id_barbeiro"] == sel_barb["id_barbeiro"] and a["status"] != "CANCELADO"
+    ]
+    if ocupados:
+        resumo_ocup = ", ".join(
+            f"{a['data_formatada']} {a['hora_inicio']}-{a['hora_fim']}" for a in ocupados[:5]
+        )
+        st.caption(f"Horarios ja ocupados para {sel_barb['nome']}: {resumo_ocup}")
+
+    st.markdown("**Servicos**")
+    selected_srvs = []
+    cols = st.columns(2)
+    for idx, s in enumerate(servicos):
+        with cols[idx % 2]:
+            tag = " (Indisponivel)" if s["ativo"] == "N" else ""
+            chk = st.checkbox(
+                f"{s['nome']}{tag} · {fmt_brl(s['preco'])} · {s['duracao_minutos']}m",
+                value=(s["id_servico"] == default_service_id),
+                key=f"dlg_srv_{s['id_servico']}",
+            )
+            if chk:
+                selected_srvs.append(s)
+
+    obs = st.text_input("Observacoes", placeholder="Ex.: Preferencia por navalha", max_chars=255)
+    total_min = sum(int(s["duracao_minutos"]) for s in selected_srvs)
+    total_val = sum(float(s["preco"]) for s in selected_srvs)
+    st.info(f"Duracao estimada: **{total_min} min** · Valor total previsto: **{fmt_brl(total_val)}**")
+
+    b_cancel, b_ok = st.columns(2)
+    with b_cancel:
+        if st.button("Cancelar", width="stretch"):
+            st.rerun()
+    with b_ok:
+        if st.button("Confirmar Reserva", type="primary", width="stretch"):
+            inicio_dt = datetime.combine(dt_date, dt_time)
+            try:
+                res = actions["criar_agendamento"](
+                    int(sel_cli["id_cliente"]),
+                    int(sel_barb["id_barbeiro"]),
+                    inicio_dt,
+                    [int(s["id_servico"]) for s in selected_srvs],
+                    obs,
+                )
+                st.session_state.selected_day = dt_date
+                st.session_state.cal_year = dt_date.year
+                st.session_state.cal_month = dt_date.month
+                set_toast(
+                    True,
+                    f"Reserva #{res['id_agendamento']} confirmada para {dt_date.strftime('%d/%m/%Y')} as {dt_time.strftime('%H:%M')}! Total: {fmt_brl(res['total'])}.",
+                )
+                st.rerun()
+            except BarbeariaBusinessError as exc:
+                st.error(exc.message)
+
+
+@st.dialog("Finalizar Atendimento", width="medium")
+def dialog_concluir(ag: dict[str, Any], actions: dict[str, Any]) -> None:
+    st.markdown(f"**Atendimento #{ag['id_agendamento']}** — {ag['cliente_nome']} com **{ag['barbeiro_nome']}**")
+    st.caption(f"{ag['data_formatada']} {ag['hora_inicio']} - {ag['hora_fim']} · {ag.get('servicos_resumo') or '-'}")
     bruto = float(ag.get("valor_previsto") or 0.0)
-    st.info(f"Valor bruto dos itens (FNC_CALCULAR_TOTAL_AGENDAMENTO): **{fmt_brl(bruto)}**")
+    st.info(f"Total dos servicos: **{fmt_brl(bruto)}**")
 
-    col1, col2 = st.columns(2)
-    with col1:
+    c1, c2 = st.columns(2)
+    with c1:
         desconto = st.number_input(
             "Desconto (R$)",
             min_value=0.0,
@@ -340,911 +417,615 @@ def dialog_concluir_atendimento(ag: dict[str, Any], actions: dict[str, Any]) -> 
             value=0.0,
             step=1.0,
             format="%.2f",
-            help="Validado no Oracle: nao negativo e menor que o valor bruto (-20015).",
         )
-    with col2:
-        forma = st.selectbox(
-            "Forma de Pagamento",
-            options=["PIX", "DINHEIRO", "CARTAO_DEBITO", "CARTAO_CREDITO"],
-            help="Restricao CHECK CK_PAGAMENTO_FORMA no Oracle (-20016).",
-        )
+    with c2:
+        forma = st.selectbox("Forma de Pagamento", options=["PIX", "DINHEIRO", "CARTAO_DEBITO", "CARTAO_CREDITO"])
 
-    liquido_prev = round(bruto - float(desconto), 2)
-    st.metric("Valor Liquido a Receber", fmt_brl(liquido_prev))
+    st.metric("Valor a Receber", fmt_brl(round(bruto - float(desconto), 2)))
 
-    c_cancel, c_ok = st.columns(2)
-    with c_cancel:
+    b1, b2 = st.columns(2)
+    with b1:
         if st.button("Voltar", width="stretch"):
             st.rerun()
-    with c_ok:
-        if st.button("Confirmar Recebimento", type="primary", width="stretch"):
+    with b2:
+        if st.button("Confirmar Pagamento", type="primary", width="stretch"):
             try:
-                pago = actions["concluir_atendimento"](
-                    int(ag["id_agendamento"]), float(desconto), forma
-                )
-                set_console(
-                    "ok",
-                    f"Atendimento #{ag['id_agendamento']} concluido via PRC_CONCLUIR_ATENDIMENTO. "
-                    f"Valor pago (OUT): {fmt_brl(pago)} ({forma}).",
-                    "COMMIT",
-                )
+                pago = actions["concluir_atendimento"](int(ag["id_agendamento"]), float(desconto), forma)
+                set_toast(True, f"Atendimento #{ag['id_agendamento']} finalizado! Pagamento: {fmt_brl(pago)} ({forma}).")
                 st.rerun()
             except BarbeariaBusinessError as exc:
-                handle_business_error(exc)
-                st.error(f"{exc.ora_code}: {exc.message}")
+                st.error(exc.message)
 
 
 @st.dialog("Cancelar Atendimento", width="small")
-def dialog_cancelar_atendimento(ag: dict[str, Any], actions: dict[str, Any]) -> None:
-    st.markdown(
-        f"Cancelar **OS #{ag['id_agendamento']}** de **{ag['cliente_nome']}** "
-        f"({ag['data_formatada']} {ag['hora_inicio']})?"
-    )
-    motivo = st.text_input(
-        "Motivo do cancelamento (opcional)",
-        value="Solicitado pelo cliente",
-        max_chars=180,
-    )
-    c1, c2 = st.columns(2)
-    with c1:
+def dialog_cancelar(ag: dict[str, Any], actions: dict[str, Any]) -> None:
+    st.markdown(f"Cancelar atendimento **#{ag['id_agendamento']}** de **{ag['cliente_nome']}**?")
+    motivo = st.text_input("Motivo (opcional)", value="Solicitado pelo cliente", max_chars=180)
+    b1, b2 = st.columns(2)
+    with b1:
         if st.button("Voltar", width="stretch"):
             st.rerun()
-    with c2:
+    with b2:
         if st.button("Confirmar Cancelamento", type="primary", width="stretch"):
             try:
                 actions["cancelar_atendimento"](int(ag["id_agendamento"]), motivo)
-                set_console(
-                    "ok",
-                    f"Agendamento #{ag['id_agendamento']} cancelado via PKG_BARBEARIA.PRC_CANCELAR_ATENDIMENTO.",
-                    "COMMIT",
-                )
+                set_toast(True, f"Atendimento #{ag['id_agendamento']} cancelado.")
                 st.rerun()
             except BarbeariaBusinessError as exc:
-                handle_business_error(exc)
-                st.error(f"{exc.ora_code}: {exc.message}")
+                st.error(exc.message)
 
 
 # ------------------------------------------------------------------------------
-# PAGINAS DO SISTEMA DE BARBEARIA
+# SECOES DO HOSTBARBER
 # ------------------------------------------------------------------------------
 
 
-def render_painel_do_dia(data: dict[str, Any], actions: dict[str, Any]) -> None:
+def render_pending_section(
+    pendentes: list[dict[str, Any]], actions: dict[str, Any], key_prefix: str, limit: int | None = None
+) -> None:
+    items = pendentes[:limit] if limit else pendentes
+    if not items:
+        st.info("Nenhuma sessao pendente no momento.")
+        return
+
+    cols = st.columns(3)
+    for idx, ag in enumerate(items):
+        with cols[idx % 3]:
+            with st.container(border=True):
+                st.image(get_session_img(ag), width="stretch")
+                st.markdown(
+                    f"**#{ag['id_agendamento']} · {ag['cliente_nome']}**  \n"
+                    f"<span class='status-badge status-{ag['status']}'>{ag['status']}</span> "
+                    f"&nbsp; {ag['data_formatada']} · {ag['hora_inicio']} - {ag['hora_fim']}",
+                    unsafe_allow_html=True,
+                )
+                st.caption(f"Barbeiro: {ag['barbeiro_nome']} · {ag.get('servicos_resumo') or '-'} · {fmt_brl(ag['valor_previsto'])}")
+                b1, b2, b3 = st.columns(3)
+                with b1:
+                    if ag["status"] == "AGENDADO":
+                        if st.button("Iniciar", key=f"{key_prefix}_ini_{ag['id_agendamento']}", width="stretch"):
+                            try:
+                                actions["iniciar_atendimento"](int(ag["id_agendamento"]))
+                                set_toast(True, f"Atendimento #{ag['id_agendamento']} iniciado.")
+                                st.rerun()
+                            except BarbeariaBusinessError as exc:
+                                set_toast(False, exc.message)
+                                st.rerun()
+                with b2:
+                    if st.button("Concluir", key=f"{key_prefix}_con_{ag['id_agendamento']}", type="primary", width="stretch"):
+                        dialog_concluir(ag, actions)
+                with b3:
+                    if st.button("Cancelar", key=f"{key_prefix}_can_{ag['id_agendamento']}", width="stretch"):
+                        dialog_cancelar(ag, actions)
+
+
+def render_vitrine_page(data: dict[str, Any], actions: dict[str, Any]) -> None:
+    barbeiros = data["barbeiros"]
+    servicos = data["servicos"]
+    agenda = data["agenda"]
+
+    # Hero da HostBarber
+    with st.container(border=True):
+        c_text, c_img = st.columns([1.3, 1.0], gap="large")
+        with c_text:
+            st.markdown("<div class='hb-eyebrow'>Unidade Unica · Araraquara, SP</div>", unsafe_allow_html=True)
+            st.markdown("<h1 class='hb-hero-title'>HostBarber — Gestao de Agenda & Atendimentos</h1>", unsafe_allow_html=True)
+            st.markdown(
+                "<p class='hb-hero-desc'>Gerencie os profissionais da casa, acompanhe horarios futuros no calendario e realize agendamentos, atendimentos ou recebimentos com praticidade.</p>",
+                unsafe_allow_html=True,
+            )
+            a1, a2 = st.columns(2)
+            with a1:
+                if st.button("Agendar Horario", type="primary", width="stretch", key="hero_book"):
+                    dialog_reservar(data, actions)
+            with a2:
+                if st.button("Abrir Calendario & Sessoes", width="stretch", key="hero_cal"):
+                    st.session_state.nav_page = "Calendario & Agenda"
+                    st.rerun()
+        with c_img:
+            st.image(str(IMG_DIR / "barber_classic_facade.jpg"), width="stretch")
+
+    # Equipe
+    st.subheader(f"Nossa Equipe ({len(barbeiros)} barbeiros)")
+    b_cols = st.columns(min(4, max(1, len(barbeiros))))
+    for idx, b in enumerate(barbeiros):
+        fname, esp, nota, aval = BARBER_IMAGES[idx % len(BARBER_IMAGES)]
+        with b_cols[idx % len(b_cols)]:
+            with st.container(border=True):
+                st.image(str(IMG_DIR / fname), width="stretch")
+                status_lbl = "Disponivel" if b["ativo"] == "S" else "Indisponivel"
+                st.markdown(f"**{b['nome']}** · {nota} ★ ({aval})")
+                st.caption(f"{esp} · {status_lbl}")
+                if st.button(
+                    "Filtrar" if st.session_state.filter_barber_id != b["id_barbeiro"] else "Mostrar Todos",
+                    key=f"sel_b_{b['id_barbeiro']}",
+                    width="stretch",
+                ):
+                    st.session_state.filter_barber_id = (
+                        None if st.session_state.filter_barber_id == b["id_barbeiro"] else b["id_barbeiro"]
+                    )
+                    st.rerun()
+
+    # Sessoes Pendentes com imagens
+    st.subheader("Sessoes Pendentes & Proximos Atendimentos")
+    pendentes = sorted(
+        [a for a in agenda if a["status"] in ("AGENDADO", "EM_ANDAMENTO")],
+        key=lambda a: (datetime.strptime(a["data_formatada"], "%d/%m/%Y"), a["hora_inicio"]),
+    )
+    render_pending_section(pendentes, actions, key_prefix="vit", limit=6)
+
+    # Catalogo de Servicos por Barbeiro
+    st.subheader("Catalogo de Servicos")
+    cat_filter = st.radio(
+        "Categoria",
+        options=["Todos", "Cabelo", "Barba", "Cuidados"],
+        horizontal=True,
+        label_visibility="collapsed",
+    )
+    listed_barbers = (
+        [b for b in barbeiros if b["id_barbeiro"] == st.session_state.filter_barber_id]
+        if st.session_state.filter_barber_id
+        else barbeiros
+    )
+    filtered_srvs = [s for s in servicos if cat_filter == "Todos" or s["categoria"] == cat_filter]
+
+    for b_idx, b in enumerate(listed_barbers):
+        fname, esp, nota, _ = BARBER_IMAGES[b_idx % len(BARBER_IMAGES)]
+        with st.container(border=True):
+            c_photo, c_list = st.columns([1.0, 2.3], gap="large")
+            with c_photo:
+                st.image(str(IMG_DIR / fname), width="stretch")
+                st.markdown(f"**{b['nome']}** ({nota} ★)")
+                st.caption(f"{esp} · Tel.: {b['telefone']}")
+            with c_list:
+                for s in filtered_srvs:
+                    r_img, r_txt, r_price, r_btn = st.columns([0.65, 2.2, 0.9, 0.9])
+                    with r_img:
+                        st.image(get_service_img(s["nome"], s["categoria"]), width="stretch")
+                    with r_txt:
+                        inativo_txt = " (Indisponivel)" if s["ativo"] == "N" else ""
+                        st.markdown(f"**{s['nome']}{inativo_txt}**")
+                        st.caption(f"Categoria: {s['categoria']}")
+                    with r_price:
+                        st.markdown(f"**{fmt_brl(s['preco'])}**")
+                        st.caption(f"{s['duracao_minutos']} min")
+                    with r_btn:
+                        if st.button(
+                            "Reservar",
+                            key=f"res_{b['id_barbeiro']}_{s['id_servico']}",
+                            type="primary" if (b["ativo"] == "S" and s["ativo"] == "S") else "secondary",
+                            width="stretch",
+                        ):
+                            dialog_reservar(
+                                data,
+                                actions,
+                                default_barber_id=b["id_barbeiro"],
+                                default_service_id=s["id_servico"],
+                            )
+
+
+def render_calendario_agenda_page(data: dict[str, Any], actions: dict[str, Any]) -> None:
     kpis = data["kpis"]
     agenda = data["agenda"]
+    barbeiros = data["barbeiros"]
+
+    with st.container(border=True):
+        c_txt, c_img = st.columns([1.4, 0.9], gap="large")
+        with c_txt:
+            st.markdown("<div class='hb-eyebrow'>HostBarber · Controle Diario e Futuro</div>", unsafe_allow_html=True)
+            st.subheader("Calendario & Agenda de Atendimentos")
+            st.caption("Navegue pelos meses para verificar dias posteriores com horario reservado, acompanhar sessoes pendentes e criar novos agendamentos.")
+        with c_img:
+            st.image(str(IMG_DIR / "barber_shop_interior.jpg"), width="stretch")
+
+    m1, m2, m3, m4, m5 = st.columns(5)
+    m1.metric("Agendamentos", int(kpis["total_agendamentos"]))
+    m2.metric("Pendentes", int(kpis["agendamentos_abertos"]))
+    m3.metric("Concluidos", int(kpis["agendamentos_concluidos"]))
+    m4.metric("Faturamento", fmt_brl(kpis["faturamento_liquido"]))
+    m5.metric("Movimentacoes", int(kpis["total_logs"]))
+
+    st.markdown("")
+    col_cal, col_day = st.columns([1.15, 1.0], gap="large")
+
+    by_date: dict[str, list[dict[str, Any]]] = {}
+    for ag in agenda:
+        by_date.setdefault(ag["data_formatada"], []).append(ag)
+
+    with col_cal:
+        with st.container(border=True):
+            h_title, h_prev, h_today, h_next = st.columns([2.2, 0.8, 0.8, 0.8])
+            with h_title:
+                st.subheader(f"{MONTH_NAMES[st.session_state.cal_month - 1]} {st.session_state.cal_year}")
+            with h_prev:
+                if st.button("< Ant.", width="stretch"):
+                    if st.session_state.cal_month == 1:
+                        st.session_state.cal_month = 12
+                        st.session_state.cal_year -= 1
+                    else:
+                        st.session_state.cal_month -= 1
+                    st.rerun()
+            with h_today:
+                if st.button("Hoje", width="stretch"):
+                    st.session_state.cal_year = 2026
+                    st.session_state.cal_month = 12
+                    st.session_state.selected_day = date(2026, 12, 7)
+                    st.rerun()
+            with h_next:
+                if st.button("Prox. >", width="stretch"):
+                    if st.session_state.cal_month == 12:
+                        st.session_state.cal_month = 1
+                        st.session_state.cal_year += 1
+                    else:
+                        st.session_state.cal_month += 1
+                    st.rerun()
+
+            calendar.setfirstweekday(calendar.SUNDAY)
+            weeks = calendar.monthcalendar(st.session_state.cal_year, st.session_state.cal_month)
+            wd_cols = st.columns(7)
+            for idx, wd in enumerate(["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sab"]):
+                wd_cols[idx].markdown(f"<div style='text-align:center;font-size:11px;font-weight:700;color:#6B7280;'>{wd}</div>", unsafe_allow_html=True)
+
+            for w_idx, week in enumerate(weeks):
+                d_cols = st.columns(7)
+                for d_idx, day_num in enumerate(week):
+                    if day_num == 0:
+                        d_cols[d_idx].markdown("")
+                        continue
+                    cur_d = date(st.session_state.cal_year, st.session_state.cal_month, day_num)
+                    br_str = cur_d.strftime("%d/%m/%Y")
+                    day_list = [a for a in by_date.get(br_str, []) if a["status"] != "CANCELADO"]
+                    pend_cnt = sum(1 for a in day_list if a["status"] in ("AGENDADO", "EM_ANDAMENTO"))
+                    done_cnt = sum(1 for a in day_list if a["status"] == "CONCLUIDO")
+                    lbl = f"{day_num}"
+                    if pend_cnt:
+                        lbl = f"{day_num} ({pend_cnt})"
+                    elif done_cnt:
+                        lbl = f"{day_num} ✓"
+                    is_sel = cur_d == st.session_state.selected_day
+                    if d_cols[d_idx].button(
+                        lbl,
+                        key=f"cal_{st.session_state.cal_year}_{st.session_state.cal_month}_{day_num}_{w_idx}",
+                        type="primary" if is_sel else "secondary",
+                        width="stretch",
+                    ):
+                        st.session_state.selected_day = cur_d
+                        st.rerun()
+
+    sel_day: date = st.session_state.selected_day
+    sel_br = sel_day.strftime("%d/%m/%Y")
+    day_items = sorted(by_date.get(sel_br, []), key=lambda a: a["hora_inicio"])
+
+    with col_day:
+        with st.container(border=True):
+            d_head, d_btn = st.columns([2.0, 1.2])
+            with d_head:
+                st.subheader(f"Agenda de {sel_br}")
+            with d_btn:
+                if st.button("+ Agendar neste dia", type="primary", width="stretch"):
+                    dialog_reservar(data, actions, default_dt=datetime.combine(sel_day, time(14, 0)))
+
+            st.caption("Horarios rapidos para agendar:")
+            slot_cols = st.columns(4)
+            for idx, hhmm in enumerate(QUICK_SLOTS):
+                hh, mm = map(int, hhmm.split(":"))
+                if slot_cols[idx % 4].button(f"+ {hhmm}", key=f"qs_{sel_br}_{hhmm}", width="stretch"):
+                    dialog_reservar(data, actions, default_dt=datetime.combine(sel_day, time(hh, mm)))
+
+            if not day_items:
+                st.info("Nenhum atendimento agendado para esta data.")
+            else:
+                for ag in day_items:
+                    r_img, r_info, r_act = st.columns([0.8, 2.0, 1.0])
+                    with r_img:
+                        st.image(get_session_img(ag), width="stretch")
+                    with r_info:
+                        st.markdown(f"**{ag['hora_inicio']} - {ag['hora_fim']}** · {ag['cliente_nome']}")
+                        st.caption(f"{ag['barbeiro_nome']} · {ag.get('servicos_resumo') or '-'} · {ag['status']}")
+                    with r_act:
+                        if ag["status"] in ("AGENDADO", "EM_ANDAMENTO"):
+                            if st.button("Concluir", key=f"day_con_{ag['id_agendamento']}", type="primary", width="stretch"):
+                                dialog_concluir(ag, actions)
+
+    st.subheader("Sessoes Pendentes (Aguardando / Em Atendimento)")
+    pendentes = sorted(
+        [a for a in agenda if a["status"] in ("AGENDADO", "EM_ANDAMENTO")],
+        key=lambda a: (datetime.strptime(a["data_formatada"], "%d/%m/%Y"), a["hora_inicio"]),
+    )
+    render_pending_section(pendentes, actions, key_prefix="agp")
+
+    with st.container(border=True):
+        st.subheader("Historico Geral da Agenda")
+        f1, f2, f3 = st.columns([1.2, 1.2, 1.6])
+        with f1:
+            f_status = st.selectbox("Status", ["Todos", "AGENDADO", "EM_ANDAMENTO", "CONCLUIDO", "CANCELADO"])
+        with f2:
+            f_barb = st.selectbox("Barbeiro", ["Todos"] + [b["nome"] for b in barbeiros])
+        with f3:
+            f_busca = st.text_input("Buscar cliente ou servico", placeholder="Nome, telefone ou servico...")
+
+        rows = [
+            a
+            for a in agenda
+            if (f_status == "Todos" or a["status"] == f_status)
+            and (f_barb == "Todos" or a["barbeiro_nome"] == f_barb)
+            and (
+                not f_busca.strip()
+                or f_busca.strip().lower()
+                in f"{a['cliente_nome']} {a['cliente_telefone']} {a.get('servicos_resumo') or ''} #{a['id_agendamento']}".lower()
+            )
+        ]
+        if rows:
+            df = pd.DataFrame(rows)[
+                [
+                    "id_agendamento", "data_formatada", "hora_inicio", "hora_fim",
+                    "cliente_nome", "barbeiro_nome", "servicos_resumo",
+                    "valor_previsto", "valor_pago", "forma_pagamento", "status",
+                ]
+            ]
+            st.dataframe(df, width="stretch", hide_index=True)
+        else:
+            st.warning("Nenhum atendimento encontrado para os filtros atuais.")
+
+
+def render_comissoes_caixa_page(data: dict[str, Any], actions: dict[str, Any]) -> None:
+    barbeiros = data["barbeiros"]
     faturamento = data["faturamento"]
     pag_forma = data["pagamentos_por_forma"]
 
-    c1, c2, c3, c4, c5 = st.columns(5)
-    c1.metric(
-        "Total de OS",
-        int(kpis["total_agendamentos"]),
-        help="Total de ordens de servico registradas em TB_AGENDAMENTO.",
-    )
-    c2.metric(
-        "Em Aberto",
-        int(kpis["agendamentos_abertos"]),
-        help="Agendamentos com status AGENDADO ou EM_ANDAMENTO.",
-    )
-    c3.metric(
-        "Concluidos",
-        int(kpis["agendamentos_concluidos"]),
-        help="Atendimentos finalizados e quitados em TB_PAGAMENTO.",
-    )
-    c4.metric(
-        "Faturamento",
-        fmt_brl(kpis["faturamento_liquido"]),
-        help="Soma de valor_pago em TB_PAGAMENTO apos descontos.",
-    )
-    c5.metric(
-        "Auditoria",
-        int(kpis["total_logs"]),
-        help="Registros gravados pelas triggers DML e PRC_REGISTRAR_ERRO_LOG.",
-    )
+    with st.container(border=True):
+        c_txt, c_img = st.columns([1.4, 0.9], gap="large")
+        with c_txt:
+            st.markdown("<div class='hb-eyebrow'>HostBarber · Financeiro</div>", unsafe_allow_html=True)
+            st.subheader("Comissoes & Fechamento de Caixa")
+            st.caption("Acompanhe os recebimentos por forma de pagamento, descontos e repasse mensal da equipe.")
+        with c_img:
+            st.image(str(IMG_DIR / "barber_reception_desk.jpg"), width="stretch")
 
-    st.markdown("")
-    col_left, col_right = st.columns([1.35, 1.0], gap="large")
-
-    with col_left:
+    c_chart1, c_chart2 = st.columns(2, gap="large")
+    with c_chart1:
         with st.container(border=True):
-            st.subheader("Fila de Atendimento (Em Aberto)")
-            abertos = [
-                a for a in agenda if a["status"] in ("EM_ANDAMENTO", "AGENDADO")
-            ]
-            if not abertos:
-                st.info("Nenhum atendimento em aberto no momento.")
-            else:
-                for ag in abertos[:6]:
-                    c_info, c_act = st.columns([2.0, 1.5])
-                    with c_info:
-                        st.markdown(
-                            f"<div class='os-title'>#{ag['id_agendamento']} · {ag['cliente_nome']} "
-                            f"<span class='status-badge status-{ag['status']}'>{ag['status']}</span></div>"
-                            f"<div class='os-meta'>{ag['data_formatada']} · {ag['hora_inicio']} - {ag['hora_fim']} "
-                            f"({ag['duracao_minutos']} min) · Barbeiro: <strong>{ag['barbeiro_nome']}</strong></div>"
-                            f"<div class='os-meta'>{ag.get('servicos_resumo') or '-'} · "
-                            f"Previsto: <strong>{fmt_brl(ag['valor_previsto'])}</strong></div>",
-                            unsafe_allow_html=True,
-                        )
-                    with c_act:
-                        b1, b2 = st.columns(2)
-                        with b1:
-                            if ag["status"] == "AGENDADO":
-                                if st.button(
-                                    "Iniciar",
-                                    key=f"dash_ini_{ag['id_agendamento']}",
-                                    width="stretch",
-                                ):
-                                    try:
-                                        actions["iniciar_atendimento"](
-                                            int(ag["id_agendamento"])
-                                        )
-                                        set_console(
-                                            "ok",
-                                            f"OS #{ag['id_agendamento']} iniciada (EM_ANDAMENTO) via PKG_BARBEARIA.PRC_INICIAR_ATENDIMENTO.",
-                                            "COMMIT",
-                                        )
-                                        st.rerun()
-                                    except BarbeariaBusinessError as exc:
-                                        handle_business_error(exc)
-                                        st.rerun()
-                        with b2:
-                            if st.button(
-                                "Caixa",
-                                key=f"dash_concl_{ag['id_agendamento']}",
-                                type="primary",
-                                width="stretch",
-                            ):
-                                dialog_concluir_atendimento(ag, actions)
-                    st.divider()
-
-    with col_right:
-        with st.container(border=True):
-            st.subheader("Faturamento por Barbeiro")
+            st.subheader("Faturamento x Comissao")
             df_fat = pd.DataFrame(faturamento)
             if not df_fat.empty and df_fat["total_liquido"].sum() > 0:
-                df_agg = (
-                    df_fat.groupby("barbeiro_nome", as_index=False)[
-                        ["total_liquido", "comissao_calculada"]
-                    ]
-                    .sum()
-                    .sort_values("total_liquido", ascending=True)
-                )
+                df_agg = df_fat.groupby("barbeiro_nome", as_index=False)[["total_liquido", "comissao_calculada"]].sum()
                 fig = go.Figure()
-                fig.add_trace(
-                    go.Bar(
-                        y=df_agg["barbeiro_nome"],
-                        x=df_agg["total_liquido"],
-                        name="Liquido (R$)",
-                        orientation="h",
-                        marker_color="#D4A353",
-                    )
-                )
-                fig.add_trace(
-                    go.Bar(
-                        y=df_agg["barbeiro_nome"],
-                        x=df_agg["comissao_calculada"],
-                        name="Comissao (R$)",
-                        orientation="h",
-                        marker_color="#3B82F6",
-                    )
-                )
+                fig.add_trace(go.Bar(x=df_agg["barbeiro_nome"], y=df_agg["total_liquido"], name="Liquido", marker_color="#0099AD"))
+                fig.add_trace(go.Bar(x=df_agg["barbeiro_nome"], y=df_agg["comissao_calculada"], name="Comissao", marker_color="#F59E0B"))
                 fig.update_layout(barmode="group")
-                st.plotly_chart(style_plotly_fig(fig, height=270), width="stretch")
+                st.plotly_chart(style_plotly_fig(fig), width="stretch")
             else:
-                st.info("Ainda nao ha pagamentos concluidos para exibir o grafico.")
-
+                st.info("Ainda nao ha pagamentos concluidos.")
+    with c_chart2:
         with st.container(border=True):
-            st.subheader("Formas de Pagamento")
+            st.subheader("Receita por Forma de Pagamento")
             df_pag = pd.DataFrame(pag_forma)
             if not df_pag.empty:
                 fig_pag = px.pie(
                     df_pag,
                     values="total_pago",
                     names="forma_pagamento",
-                    hole=0.52,
-                    color_discrete_sequence=["#D4A353", "#3B82F6", "#22C55E", "#A855F7"],
+                    hole=0.5,
+                    color_discrete_sequence=["#0099AD", "#2563EB", "#16A34A", "#F59E0B"],
                 )
-                fig_pag.update_traces(textposition="inside", textinfo="percent+label")
-                st.plotly_chart(style_plotly_fig(fig_pag, height=240), width="stretch")
+                st.plotly_chart(style_plotly_fig(fig_pag), width="stretch")
             else:
                 st.info("Nenhum pagamento registrado.")
 
-
-def render_agenda(data: dict[str, Any], actions: dict[str, Any]) -> None:
-    agenda = data["agenda"]
-    barbeiros = data["barbeiros"]
-
     with st.container(border=True):
-        f1, f2, f3, f4 = st.columns([1.2, 1.4, 1.4, 1.0])
-        with f1:
-            filtro_status = st.selectbox(
-                "Status",
-                options=["Todos", "AGENDADO", "EM_ANDAMENTO", "CONCLUIDO", "CANCELADO"],
-            )
-        with f2:
-            nomes_b = ["Todos"] + [b["nome"] for b in barbeiros]
-            filtro_barbeiro = st.selectbox("Barbeiro", options=nomes_b)
-        with f3:
-            busca_cliente = st.text_input(
-                "Buscar cliente ou servico",
-                placeholder="Digite nome, telefone ou servico...",
-            )
-        with f4:
-            modo_visao = st.selectbox("Visualizacao", options=["Cards (Agenda)", "Tabela"])
-
-    filtrados = []
-    termo = busca_cliente.strip().lower()
-    for a in agenda:
-        if filtro_status != "Todos" and a["status"] != filtro_status:
-            continue
-        if filtro_barbeiro != "Todos" and a["barbeiro_nome"] != filtro_barbeiro:
-            continue
-        if termo:
-            blob = (
-                f"{a['cliente_nome']} {a['cliente_telefone']} "
-                f"{a.get('servicos_resumo') or ''} #{a['id_agendamento']}"
-            ).lower()
-            if termo not in blob:
-                continue
-        filtrados.append(a)
-
-    st.caption(f"Exibindo {len(filtrados)} de {len(agenda)} agendamento(s) via `VW_AGENDA_DO_DIA`.")
-
-    if not filtrados:
-        st.warning("Nenhum agendamento corresponde aos filtros selecionados.")
-        return
-
-    if modo_visao == "Tabela":
-        df = pd.DataFrame(filtrados)[
-            [
-                "id_agendamento",
-                "data_formatada",
-                "hora_inicio",
-                "hora_fim",
-                "duracao_minutos",
-                "cliente_nome",
-                "barbeiro_nome",
-                "servicos_resumo",
-                "valor_previsto",
-                "valor_pago",
-                "forma_pagamento",
-                "status",
-            ]
-        ]
-        st.dataframe(
-            df,
-            width="stretch",
-            hide_index=True,
-            column_config={
-                "id_agendamento": st.column_config.NumberColumn("ID", format="#%d"),
-                "data_formatada": "Data",
-                "hora_inicio": "Inicio",
-                "hora_fim": "Fim",
-                "duracao_minutos": st.column_config.NumberColumn("Min", format="%d m"),
-                "cliente_nome": "Cliente",
-                "barbeiro_nome": "Barbeiro",
-                "servicos_resumo": "Servicos",
-                "valor_previsto": st.column_config.NumberColumn("Previsto", format="R$ %.2f"),
-                "valor_pago": st.column_config.NumberColumn("Pago", format="R$ %.2f"),
-                "forma_pagamento": "Pagamento",
-                "status": "Status",
-            },
-        )
-        return
-
-    for ag in filtrados:
-        aberto = ag["status"] in ("AGENDADO", "EM_ANDAMENTO")
-        with st.container(border=True):
-            c_time, c_main, c_val, c_actions = st.columns([1.0, 2.5, 1.1, 1.8])
-            with c_time:
-                st.markdown(
-                    f"<div class='os-time'>{ag['hora_inicio']} - {ag['hora_fim']}</div>"
-                    f"<div class='os-date'>{ag['data_formatada']} · {ag['duracao_minutos']} min</div>"
-                    f"<div class='os-date'>OS #{ag['id_agendamento']}</div>",
-                    unsafe_allow_html=True,
-                )
-            with c_main:
-                obs_html = (
-                    f"<div class='os-meta'>Obs.: {ag['observacoes']}</div>"
-                    if ag.get("observacoes")
-                    else ""
-                )
-                st.markdown(
-                    f"<div class='os-title'>{ag['cliente_nome']} "
-                    f"<span class='status-badge status-{ag['status']}'>{ag['status']}</span></div>"
-                    f"<div class='os-meta'>Tel.: {ag['cliente_telefone']} · Barbeiro: "
-                    f"<strong>{ag['barbeiro_nome']}</strong></div>"
-                    f"<div class='os-meta'>Servicos: {ag.get('servicos_resumo') or '-'}</div>"
-                    f"{obs_html}",
-                    unsafe_allow_html=True,
-                )
-            with c_val:
-                pago_txt = (
-                    f"<div class='os-meta'>Pago: <strong>{fmt_brl(ag['valor_pago'])}</strong> ({ag['forma_pagamento']})</div>"
-                    if ag["valor_pago"] is not None
-                    else "<div class='os-meta'>Aguardando quitacao</div>"
-                )
-                st.markdown(
-                    f"<div class='os-price'>{fmt_brl(ag['valor_previsto'])}</div>"
-                    f"{pago_txt}",
-                    unsafe_allow_html=True,
-                )
-            with c_actions:
-                r1a, r1b = st.columns(2)
-                with r1a:
-                    if st.button(
-                        "Total (FNC)",
-                        key=f"ag_tot_{ag['id_agendamento']}",
-                        width="stretch",
-                    ):
-                        try:
-                            tot = actions["calcular_total"](int(ag["id_agendamento"]))
-                            set_console(
-                                "ok",
-                                f"FNC_CALCULAR_TOTAL_AGENDAMENTO({ag['id_agendamento']}) retornou {fmt_brl(tot)} (soma historica de TB_ITEM_AGENDAMENTO).",
-                                "FUNCTION OK",
-                            )
-                            st.rerun()
-                        except BarbeariaBusinessError as exc:
-                            handle_business_error(exc)
-                            st.rerun()
-                with r1b:
-                    if ag["status"] == "AGENDADO":
-                        if st.button(
-                            "Iniciar",
-                            key=f"ag_ini_{ag['id_agendamento']}",
-                            width="stretch",
-                        ):
-                            try:
-                                actions["iniciar_atendimento"](int(ag["id_agendamento"]))
-                                set_console(
-                                    "ok",
-                                    f"Agendamento #{ag['id_agendamento']} iniciado (EM_ANDAMENTO) via PKG_BARBEARIA.PRC_INICIAR_ATENDIMENTO.",
-                                    "COMMIT",
-                                )
-                                st.rerun()
-                            except BarbeariaBusinessError as exc:
-                                handle_business_error(exc)
-                                st.rerun()
-
-                if aberto:
-                    r2a, r2b = st.columns(2)
-                    with r2a:
-                        if st.button(
-                            "Concluir",
-                            key=f"ag_con_{ag['id_agendamento']}",
-                            type="primary",
-                            width="stretch",
-                        ):
-                            dialog_concluir_atendimento(ag, actions)
-                    with r2b:
-                        if st.button(
-                            "Cancelar",
-                            key=f"ag_can_{ag['id_agendamento']}",
-                            width="stretch",
-                        ):
-                            dialog_cancelar_atendimento(ag, actions)
-
-
-def render_novo_agendamento(data: dict[str, Any], actions: dict[str, Any]) -> None:
-    clientes = data["clientes"]
-    barbeiros = data["barbeiros"]
-    servicos = data["servicos"]
-    agenda = data["agenda"]
-
-    if not clientes or not barbeiros or not servicos:
-        st.warning("Cadastre clientes, barbeiros e servicos antes de criar agendamentos.")
-        return
-
-    col_form, col_summary = st.columns([1.65, 1.0], gap="large")
-
-    with col_form:
-        with st.container(border=True):
-            st.subheader("1. Cliente, Profissional e Horario")
-            c1, c2 = st.columns(2)
-            with c1:
-                cli_labels = {
-                    f"{c['nome']} ({c['telefone']})": c for c in clientes
-                }
-                sel_cli_lbl = st.selectbox("Cliente", options=list(cli_labels.keys()))
-                sel_cli = cli_labels[sel_cli_lbl]
-            with c2:
-                barb_labels = {
-                    f"{b['nome']} ({b['percentual_comissao']:.0f}%)"
-                    + (" [INATIVO]" if b["ativo"] == "N" else ""): b
-                    for b in barbeiros
-                }
-                sel_barb_lbl = st.selectbox("Barbeiro", options=list(barb_labels.keys()))
-                sel_barb = barb_labels[sel_barb_lbl]
-
-            d1, d2 = st.columns(2)
-            with d1:
-                data_ag = st.date_input("Data do Atendimento", value=date(2026, 12, 7))
-            with d2:
-                hora_ag = st.time_input("Horario de Inicio", value=time(14, 0), step=900)
-
-            obs = st.text_input(
-                "Observacoes da Ordem de Servico",
-                placeholder="Ex.: Degrade navalhado, preferencia por maquina 1 nas laterais",
-                max_chars=255,
-            )
-
-        with st.container(border=True):
-            st.subheader("2. Servicos do Catalogo (SYS.ODCINUMBERLIST)")
-            st.caption("Selecione um ou mais servicos. O preco e congelado no ato do agendamento.")
-            categorias: dict[str, list[dict[str, Any]]] = {}
-            for s in servicos:
-                categorias.setdefault(s["categoria"], []).append(s)
-
-            selecionados: list[dict[str, Any]] = []
-            for cat, items in categorias.items():
-                st.markdown(f"**{cat}**")
-                cols = st.columns(2)
-                for idx, srv in enumerate(items):
-                    with cols[idx % 2]:
-                        inativo_tag = " [INATIVO]" if srv["ativo"] == "N" else ""
-                        label = (
-                            f"{srv['nome']}{inativo_tag} · "
-                            f"{fmt_brl(srv['preco'])} · {srv['duracao_minutos']}m"
-                        )
-                        checked = st.checkbox(
-                            label,
-                            key=f"novo_srv_{srv['id_servico']}",
-                        )
-                        if checked:
-                            selecionados.append(srv)
-
-    inicio_dt = datetime.combine(data_ag, hora_ag)
-    total_min = sum(int(s["duracao_minutos"]) for s in selecionados)
-    total_valor = sum(float(s["preco"]) for s in selecionados)
-    fim_dt = inicio_dt + timedelta(minutes=total_min)
-
-    with col_summary:
-        with st.container(border=True):
-            st.subheader("Resumo da Reserva")
-            st.markdown(f"**Cliente:** {sel_cli['nome']}")
-            st.markdown(f"**Barbeiro:** {sel_barb['nome']}")
-            st.markdown(
-                f"**Inicio:** {inicio_dt.strftime('%d/%m/%Y %H:%M')}  \n"
-                f"**Termino previsto:** {fim_dt.strftime('%d/%m/%Y %H:%M') if total_min else '-'}"
-            )
-            st.markdown(f"**Duracao total:** {total_min} min")
-            if selecionados:
-                for s in selecionados:
-                    st.markdown(f"- {s['nome']} ({fmt_brl(s['preco'])})")
-            else:
-                st.caption("Nenhum servico selecionado.")
-            st.metric("Valor Previsto", fmt_brl(total_valor))
-
-            if st.button("Confirmar Agendamento (COMMIT)", type="primary", width="stretch"):
-                try:
-                    res = actions["criar_agendamento"](
-                        int(sel_cli["id_cliente"]),
-                        int(sel_barb["id_barbeiro"]),
-                        inicio_dt,
-                        [int(s["id_servico"]) for s in selecionados],
-                        obs,
-                    )
-                    set_console(
-                        "ok",
-                        f"Agendamento #{res['id_agendamento']} criado via PRC_CRIAR_AGENDAMENTO e confirmado (COMMIT). "
-                        f"Total (FNC): {fmt_brl(res['total'])}.",
-                        f"ID={res['id_agendamento']}",
-                    )
-                    st.rerun()
-                except BarbeariaBusinessError as exc:
-                    handle_business_error(exc)
-                    st.rerun()
-
-        with st.container(border=True):
-            st.markdown("**Testes de Regras PL/SQL**")
-            st.caption(
-                "Dispara excecoes controladas no Oracle (`RAISE_APPLICATION_ERROR`) e registra no log autonomo."
-            )
-            if st.button("Simular Conflito de Horario (-20001)", width="stretch"):
-                ocupado = next(
-                    (
-                        a
-                        for a in agenda
-                        if a["id_barbeiro"] == sel_barb["id_barbeiro"]
-                        and a["status"] != "CANCELADO"
-                    ),
-                    None,
-                )
-                if not ocupado:
-                    set_console(
-                        "err",
-                        "Nenhum agendamento ativo encontrado para este barbeiro simular colisao.",
-                        "AVISO",
-                    )
-                    st.rerun()
-                else:
-                    dt_col = datetime.strptime(
-                        f"{ocupado['data_formatada']} {ocupado['hora_inicio']}",
-                        "%d/%m/%Y %H:%M",
-                    )
-                    first_srv = next((s for s in servicos if s["ativo"] == "S"), servicos[0])
-                    try:
-                        actions["criar_agendamento"](
-                            int(sel_cli["id_cliente"]),
-                            int(sel_barb["id_barbeiro"]),
-                            dt_col,
-                            [int(first_srv["id_servico"])],
-                            "Teste de colisao de horario",
-                        )
-                    except BarbeariaBusinessError as exc:
-                        handle_business_error(exc)
-                        st.rerun()
-
-            if st.button("Testar Colecao Vazia (-20006)", width="stretch"):
-                try:
-                    actions["criar_agendamento"](
-                        int(sel_cli["id_cliente"]),
-                        int(sel_barb["id_barbeiro"]),
-                        inicio_dt,
-                        [],
-                        "Teste de colecao vazia",
-                    )
-                except BarbeariaBusinessError as exc:
-                    handle_business_error(exc)
-                    st.rerun()
-
-
-def render_caixa_comissoes(data: dict[str, Any], actions: dict[str, Any]) -> None:
-    barbeiros = data["barbeiros"]
-    faturamento = data["faturamento"]
-
-    with st.container(border=True):
-        st.subheader("Calculadora Oficial de Comissao (FNC_CALCULAR_COMISSAO_BARBEIRO)")
-        st.caption(
-            "Executa a function no Oracle com cursor explicito sobre pagamentos concluidos no mes/ano."
-        )
+        st.subheader("Calculadora de Comissao Mensal")
         c1, c2, c3, c4 = st.columns([2.0, 1.0, 1.0, 1.2])
         with c1:
-            b_map = {
-                f"{b['nome']} ({b['percentual_comissao']:.0f}%)": b for b in barbeiros
-            }
-            sel_b_lbl = st.selectbox("Barbeiro", options=list(b_map.keys()), key="com_b")
-            sel_b = b_map[sel_b_lbl]
+            b_map = {f"{b['nome']} ({b['percentual_comissao']:.0f}%)": b for b in barbeiros}
+            sel_b = b_map[st.selectbox("Barbeiro", options=list(b_map.keys()), key="com_barb")]
         with c2:
-            mes = st.number_input("Mes (1..12)", min_value=1, max_value=15, value=11)
+            mes = st.number_input("Mes", min_value=1, max_value=15, value=11)
         with c3:
             ano = st.number_input("Ano", min_value=2000, max_value=2100, value=2026)
         with c4:
             st.markdown("<div style='height:28px;'></div>", unsafe_allow_html=True)
-            calcular_clicado = st.button("Calcular no Oracle", type="primary", width="stretch")
-
-        if calcular_clicado:
+            calc = st.button("Calcular Comissao", type="primary", width="stretch")
+        if calc:
             try:
-                com = actions["calcular_comissao"](
-                    int(sel_b["id_barbeiro"]), int(mes), int(ano)
-                )
-                set_console(
-                    "ok",
-                    f"FNC_CALCULAR_COMISSAO_BARBEIRO({sel_b['id_barbeiro']}, {int(mes)}, {int(ano)}) = {fmt_brl(com)}",
-                    "FUNCTION OK",
-                )
-                st.success(
-                    f"Comissao de **{sel_b['nome']}** em **{int(mes):02d}/{int(ano)}**: **{fmt_brl(com)}**"
-                )
+                val = actions["calcular_comissao"](int(sel_b["id_barbeiro"]), int(mes), int(ano))
+                st.success(f"Comissao de **{sel_b['nome']}** em **{int(mes):02d}/{int(ano)}**: **{fmt_brl(val)}**")
             except BarbeariaBusinessError as exc:
-                handle_business_error(exc)
-                st.error(f"{exc.ora_code}: {exc.message}")
+                st.error(exc.message)
 
     with st.container(border=True):
-        st.subheader("Faturamento Mensal por Barbeiro (VW_FATURAMENTO_MENSAL_BARBEIRO)")
-        st.caption("View com LEFT OUTER JOIN preservando barbeiros mesmo sem movimento no periodo.")
-        df_fat = pd.DataFrame(faturamento)
-        if not df_fat.empty:
-            st.dataframe(
-                df_fat,
-                width="stretch",
-                hide_index=True,
-                column_config={
-                    "id_barbeiro": st.column_config.NumberColumn("ID", format="#%d"),
-                    "barbeiro_nome": "Barbeiro",
-                    "ativo": "Ativo",
-                    "percentual_comissao": st.column_config.NumberColumn("% Comissao", format="%.1f%%"),
-                    "competencia_mes": "Competencia",
-                    "qtd_atendimentos_pagos": "Qtd Pagos",
-                    "total_bruto": st.column_config.NumberColumn("Bruto", format="R$ %.2f"),
-                    "total_descontos": st.column_config.NumberColumn("Descontos", format="R$ %.2f"),
-                    "total_liquido": st.column_config.NumberColumn("Liquido", format="R$ %.2f"),
-                    "comissao_calculada": st.column_config.NumberColumn("Comissao", format="R$ %.2f"),
-                },
-            )
+        st.subheader("Faturamento Mensal por Barbeiro")
+        st.dataframe(pd.DataFrame(faturamento), width="stretch", hide_index=True)
 
 
-def render_clientes_catalogo(data: dict[str, Any], actions: dict[str, Any]) -> None:
-    tab_cli, tab_srv, tab_barb = st.tabs(["Clientes (TB_CLIENTE)", "Servicos (TB_SERVICO)", "Equipe de Barbeiros"])
+def render_clientes_catalogo_page(data: dict[str, Any], actions: dict[str, Any]) -> None:
+    with st.container(border=True):
+        c_txt, c_img = st.columns([1.4, 0.9], gap="large")
+        with c_txt:
+            st.markdown("<div class='hb-eyebrow'>HostBarber · Cadastros</div>", unsafe_allow_html=True)
+            st.subheader("Clientes, Barbeiros & Catalogo de Servicos")
+            st.caption("Cadastre e atualize clientes, ajuste comissoes e disponibilidade da equipe e gerencie precos do catalogo.")
+        with c_img:
+            st.image(str(IMG_DIR / "barber_classic_cut.jpg"), width="stretch")
 
-    with tab_cli:
-        col_cad, col_list = st.columns([1.0, 1.5], gap="large")
-        with col_cad:
+    t_cli, t_barb, t_srv = st.tabs(["Clientes", "Equipe de Barbeiros", "Catalogo de Servicos"])
+
+    with t_cli:
+        c_form, c_tbl = st.columns([1.0, 1.6], gap="large")
+        with c_form:
             with st.container(border=True):
-                st.subheader("Novo Cliente")
-                st.caption("Validacao de restricoes UNIQUE em telefone, e-mail e CPF no Oracle.")
-                with st.form("form_novo_cliente", clear_on_submit=True):
-                    nome = st.text_input("Nome Completo *", placeholder="Ex.: Lucas Andrade")
-                    telefone = st.text_input("Telefone / WhatsApp *", placeholder="16991234567")
-                    email = st.text_input("E-mail", placeholder="lucas@exemplo.com")
-                    cpf = st.text_input("CPF", placeholder="000.000.000-00")
-                    submitted = st.form_submit_button("Cadastrar Cliente", type="primary", width="stretch")
-                if submitted:
-                    try:
-                        cid = actions["cadastrar_cliente"](nome, telefone, email, cpf)
-                        set_console(
-                            "ok",
-                            f"Cliente '{nome.strip()}' cadastrado em TB_CLIENTE (ID={cid}).",
-                            f"CLIENTE #{cid}",
-                        )
-                        st.rerun()
-                    except BarbeariaBusinessError as exc:
-                        handle_business_error(exc)
-                        st.error(f"{exc.ora_code}: {exc.message}")
-
-        with col_list:
+                st.subheader("Cadastrar Cliente")
+                with st.form("hb_form_cli", clear_on_submit=True):
+                    nome = st.text_input("Nome completo *")
+                    tel = st.text_input("Telefone / WhatsApp *")
+                    email = st.text_input("E-mail")
+                    cpf = st.text_input("CPF")
+                    if st.form_submit_button("Salvar Cliente", type="primary", width="stretch"):
+                        try:
+                            actions["cadastrar_cliente"](nome, tel, email, cpf)
+                            set_toast(True, f"Cliente '{nome.strip()}' cadastrado com sucesso.")
+                            st.rerun()
+                        except BarbeariaBusinessError as exc:
+                            st.error(exc.message)
+        with c_tbl:
             with st.container(border=True):
                 st.subheader(f"Base de Clientes ({len(data['clientes'])})")
-                df_cli = pd.DataFrame(data["clientes"])
-                st.dataframe(
-                    df_cli,
-                    width="stretch",
-                    hide_index=True,
-                    column_config={
-                        "id_cliente": st.column_config.NumberColumn("ID", format="#%d"),
-                        "nome": "Nome",
-                        "telefone": "Telefone",
-                        "email": "E-mail",
-                        "cpf": "CPF",
-                    },
-                )
+                st.dataframe(pd.DataFrame(data["clientes"]), width="stretch", hide_index=True)
 
-    with tab_srv:
-        with st.container(border=True):
-            st.subheader("Catalogo de Servicos")
-            df_srv = pd.DataFrame(data["servicos"])
-            st.dataframe(
-                df_srv,
-                width="stretch",
-                hide_index=True,
-                column_config={
-                    "id_servico": st.column_config.NumberColumn("ID", format="#%d"),
-                    "categoria": "Categoria",
-                    "nome": "Servico",
-                    "preco": st.column_config.NumberColumn("Preco Base", format="R$ %.2f"),
-                    "duracao_minutos": st.column_config.NumberColumn("Duracao", format="%d min"),
-                    "ativo": "Ativo",
-                },
-            )
+    with t_barb:
+        b_form, b_tbl = st.columns([1.0, 1.5], gap="large")
+        with b_form:
+            with st.container(border=True):
+                st.subheader("Novo Barbeiro")
+                with st.form("hb_form_barb", clear_on_submit=True):
+                    b_nome = st.text_input("Nome do profissional *")
+                    b_tel = st.text_input("Telefone *")
+                    b_com = st.number_input("Comissao (%)", min_value=0.0, max_value=100.0, value=35.0, step=1.0)
+                    b_atv = st.selectbox("Status", ["S", "N"], format_func=lambda x: "Disponivel" if x == "S" else "Indisponivel")
+                    if st.form_submit_button("Cadastrar Barbeiro", type="primary", width="stretch"):
+                        try:
+                            actions["cadastrar_barbeiro"](b_nome, b_tel, float(b_com), b_atv)
+                            set_toast(True, f"Barbeiro '{b_nome.strip()}' cadastrado.")
+                            st.rerun()
+                        except BarbeariaBusinessError as exc:
+                            st.error(exc.message)
+        with b_tbl:
+            with st.container(border=True):
+                st.subheader("Profissionais")
+                st.dataframe(pd.DataFrame(data["barbeiros"]), width="stretch", hide_index=True)
 
-    with tab_barb:
-        with st.container(border=True):
-            st.subheader("Profissionais & Comissionamento")
-            df_b = pd.DataFrame(data["barbeiros"])
-            st.dataframe(
-                df_b,
-                width="stretch",
-                hide_index=True,
-                column_config={
-                    "id_barbeiro": st.column_config.NumberColumn("ID", format="#%d"),
-                    "nome": "Barbeiro",
-                    "telefone": "Telefone",
-                    "percentual_comissao": st.column_config.NumberColumn("Comissao", format="%.1f%%"),
-                    "ativo": "Ativo",
-                },
-            )
+    with t_srv:
+        s_form, s_tbl = st.columns([1.0, 1.6], gap="large")
+        with s_form:
+            with st.container(border=True):
+                st.subheader("Novo Servico")
+                cats = data.get("categorias") or [{"id_categoria": 1, "nome": "Cabelo"}, {"id_categoria": 2, "nome": "Barba"}, {"id_categoria": 3, "nome": "Cuidados"}]
+                with st.form("hb_form_srv", clear_on_submit=True):
+                    cat_map = {c["nome"]: c["id_categoria"] for c in cats}
+                    s_cat = st.selectbox("Categoria *", options=list(cat_map.keys()))
+                    s_nome = st.text_input("Nome do servico *")
+                    s_preco = st.number_input("Preco (R$)", min_value=1.0, value=45.0, step=1.0)
+                    s_dur = st.number_input("Duracao (min)", min_value=5, value=30, step=5)
+                    s_atv = st.selectbox("Status", ["S", "N"], format_func=lambda x: "Ativo" if x == "S" else "Inativo")
+                    if st.form_submit_button("Cadastrar Servico", type="primary", width="stretch"):
+                        try:
+                            actions["cadastrar_servico"](cat_map[s_cat], s_nome, float(s_preco), int(s_dur), s_atv)
+                            set_toast(True, f"Servico '{s_nome.strip()}' adicionado ao catalogo.")
+                            st.rerun()
+                        except BarbeariaBusinessError as exc:
+                            st.error(exc.message)
+        with s_tbl:
+            with st.container(border=True):
+                st.subheader("Servicos Cadastrados")
+                st.dataframe(pd.DataFrame(data["servicos"]), width="stretch", hide_index=True)
 
 
-def render_consultas_auditoria(data: dict[str, Any], actions: dict[str, Any]) -> None:
-    tab_sql, tab_log = st.tabs(["Consultas Analiticas (SQL)", "Trilha de Auditoria & Erros (Triggers)"])
+def render_relatorios_historico_page(data: dict[str, Any], actions: dict[str, Any]) -> None:
+    with st.container(border=True):
+        c_txt, c_img = st.columns([1.4, 0.9], gap="large")
+        with c_txt:
+            st.markdown("<div class='hb-eyebrow'>HostBarber · Indicadores & Auditoria</div>", unsafe_allow_html=True)
+            st.subheader("Relatorios Gerenciais & Historico")
+            st.caption("Consulte o desempenho dos servicos, clientes recorrentes, receita perdida em cancelamentos e log de movimentacoes.")
+        with c_img:
+            st.image(str(IMG_DIR / "barber_tools_heritage.jpg"), width="stretch")
 
-    with tab_sql:
+    t_rel, t_hist = st.tabs(["Relatorios Gerenciais", "Historico de Movimentacoes"])
+    with t_rel:
         with st.container(border=True):
             q_keys = list(ANALYTICAL_QUERIES.keys())
-            q_labels = {k: ANALYTICAL_QUERIES[k]["titulo"] for k in q_keys}
-            sel_q = st.selectbox(
-                "Selecione a consulta SQL (03_consultas_views.sql)",
-                options=q_keys,
-                format_func=lambda k: q_labels[k],
-                index=q_keys.index(st.session_state.selected_query),
-            )
-            st.session_state.selected_query = sel_q
-
+            sel_q = st.selectbox("Selecione o relatorio", options=q_keys, format_func=lambda k: REPORT_TITLES.get(k, k))
             try:
                 res = actions["executar_consulta"](sel_q)
-                st.caption(f"Tecnica SQL: **{res['tecnica']}** · {len(res['rows'])} registro(s)")
                 df_q = pd.DataFrame(res["rows"])
                 if not df_q.empty:
                     st.dataframe(df_q, width="stretch", hide_index=True)
-                    csv = df_q.to_csv(index=False).encode("utf-8")
                     st.download_button(
-                        "Exportar Resultado CSV",
-                        data=csv,
+                        "Exportar CSV",
+                        data=df_q.to_csv(index=False).encode("utf-8"),
                         file_name=f"{sel_q}.csv",
                         mime="text/csv",
                     )
                 else:
-                    st.info("A consulta nao retornou linhas para os dados atuais.")
-                with st.expander("Ver SQL executado no Oracle"):
-                    st.code(res["sql"], language="sql")
+                    st.info("Nenhum registro encontrado para este relatorio.")
             except BarbeariaBusinessError as exc:
-                handle_business_error(exc)
-                st.error(f"{exc.ora_code}: {exc.message}")
+                st.error(exc.message)
 
-    with tab_log:
+    with t_hist:
         with st.container(border=True):
-            st.subheader("TB_LOG_AUDITORIA (Triggers DML + Log Autonomo)")
-            st.caption(
-                "Registros gravados automaticamente por TRG_AUDITORIA_AGENDAMENTO, "
-                "TRG_AUDITORIA_PAGAMENTO e PKG_BARBEARIA.PRC_REGISTRAR_ERRO_LOG."
-            )
             logs = data["logs"]
-            if not logs:
-                st.info(
-                    "Nenhum evento de auditoria registrado ainda. Crie, inicie, conclua, "
-                    "cancele um agendamento ou dispare uma validacao PL/SQL para ver os registros."
-                )
+            if logs:
+                st.dataframe(pd.DataFrame(logs), width="stretch", hide_index=True)
             else:
-                df_logs = pd.DataFrame(logs)
-                st.dataframe(
-                    df_logs,
-                    width="stretch",
-                    hide_index=True,
-                    column_config={
-                        "id_log": st.column_config.NumberColumn("ID Log", format="#%d"),
-                        "tabela": "Tabela / Origem",
-                        "operacao": "Operacao",
-                        "usuario_oracle": "Usuario Oracle",
-                        "data_hora": "Data / Hora",
-                        "detalhes": "Detalhes",
-                    },
-                )
-
-
-# ------------------------------------------------------------------------------
-# APLICACAO PRINCIPAL
-# ------------------------------------------------------------------------------
+                st.info("Nenhuma movimentacao registrada ainda.")
 
 
 def main() -> None:
     init_state()
     health = check_oracle_health()
+    demo_mode = not health["ok"] and st.session_state.use_demo_mode
 
-    with st.sidebar:
-        st.markdown(
-            """
-            <div class="brand-box">
-              <div class="brand-badge">B2</div>
-              <div>
-                <div class="brand-title">Barbearia ARQDBA2</div>
-                <div class="brand-sub">Gestao, Agenda &amp; PL/SQL</div>
-              </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+    if health["ok"]:
+        pill_html = f"<span class='hb-pill ok'>Conectado · {health['schema']}</span>"
+    else:
+        pill_html = "<span class='hb-pill demo'>HostBarber Online</span>"
 
-        pagina = st.radio(
+    st.markdown(
+        f"""
+        <div class="hb-header">
+          <div class="hb-brand">
+            <span class="hb-logo">HostBarber<span class="hb-dot">.</span></span>
+            <span class="hb-sub">Araraquara · Gestao</span>
+          </div>
+          <div>{pill_html}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    pages = [
+        "Barbearia & Servicos",
+        "Calendario & Agenda",
+        "Comissoes & Caixa",
+        "Clientes & Catalogo",
+        "Relatorios & Historico",
+    ]
+    nav_cols = st.columns([4.5, 1.2])
+    with nav_cols[0]:
+        sel_page = st.radio(
             "Navegacao",
-            options=[
-                "Painel do Dia",
-                "Agenda & Atendimentos",
-                "Novo Agendamento",
-                "Caixa & Comissoes",
-                "Clientes & Catalogo",
-                "Consultas SQL & Auditoria",
-            ],
+            options=pages,
+            index=pages.index(st.session_state.nav_page) if st.session_state.nav_page in pages else 0,
+            horizontal=True,
             label_visibility="collapsed",
         )
-
-        st.divider()
-        st.markdown("**Conexao Oracle Database**")
-        if health["ok"]:
-            st.success(
-                f"Conectado: Oracle {health['oracle_version']}  \n"
-                f"Schema: `{health['schema']}` ({health['valid_objects']} obj VALID)"
-            )
-            st.session_state.use_demo_mode = False
-        else:
-            st.warning(f"Oracle indisponivel: {health['error']}")
-            demo_toggle = st.toggle(
-                "Usar Modo Demo Local",
-                value=st.session_state.use_demo_mode,
-                help="Simula localmente os dados de 02_dados.sql e as regras de 04_plsql.sql enquanto o Oracle nao estiver conectado.",
-            )
-            st.session_state.use_demo_mode = demo_toggle
-            if demo_toggle:
-                if st.button("Resetar Massa Demo", width="stretch"):
-                    st.session_state.demo_store.reset()
-                    set_console("ok", "Massa inicial do Modo Demo restaurada.", "DEMO RESET")
-                    st.rerun()
-
-        if st.button("Atualizar Dados", width="stretch"):
-            st.rerun()
-
-    demo_mode = is_demo_active(health)
-    if not health["ok"] and not demo_mode:
-        st.markdown(
-            """
-            <div class="page-header">
-              <div>
-                <h1 class="page-title">Barbearia ARQDBA2 — Configuracao do Banco Oracle</h1>
-                <div class="page-subtitle">Conecte o Oracle Database via python-oracledb (Thin Mode) ou ative o Modo Demo na barra lateral.</div>
-              </div>
-              <span class="source-pill err">ORACLE OFFLINE</span>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-        st.error(
-            f"Nao foi possivel conectar ao Oracle: {health['error']}\n\n"
-            "1. Copie `app/.env.example` para `app/.env` e preencha `ORACLE_USER`, `ORACLE_PASSWORD` e `ORACLE_DSN`.\n"
-            "2. Execute `python3 app/setup_db.py --testes` para criar tabelas, views e rotinas PL/SQL.\n"
-            "3. Caso queira visualizar a interface sem banco ativo, ative **Usar Modo Demo Local** no menu lateral."
-        )
-        return
+        if sel_page != st.session_state.nav_page:
+            st.session_state.nav_page = sel_page
 
     actions = get_backend_actions(demo_mode)
-    try:
-        data = actions["fetch_dashboard"]()
-    except Exception as exc:
-        st.error(f"Erro ao carregar dados do painel: {exc}")
-        return
+    data = actions["fetch_dashboard"]()
 
-    subtitles = {
-        "Painel do Dia": "Resumo operacional, atendimentos na cadeira e desempenho da equipe.",
-        "Agenda & Atendimentos": "Ordens de servico via VW_AGENDA_DO_DIA com acoes PL/SQL em tempo real.",
-        "Novo Agendamento": "Reserva de horario com bloqueio SELECT ... FOR UPDATE e validacao de conflitos.",
-        "Caixa & Comissoes": "Consolidacao mensal via VW_FATURAMENTO_MENSAL_BARBEIRO e FNC_CALCULAR_COMISSAO_BARBEIRO.",
-        "Clientes & Catalogo": "Cadastro de clientes (TB_CLIENTE), servicos por categoria e barbeiros.",
-        "Consultas SQL & Auditoria": "Execucao das consultas analiticas e auditoria automatica por triggers DML.",
-    }
-    if health["ok"]:
-        pill_cls = "ok"
-        pill_txt = f"ORACLE {health['oracle_version']} · {health['schema']}"
-    else:
-        pill_cls = "demo"
-        pill_txt = "MODO DEMO LOCAL (SIMULACAO)"
+    with nav_cols[1]:
+        if st.button("+ Novo Agendamento", type="primary", width="stretch"):
+            dialog_reservar(data, actions)
 
-    st.markdown(
-        f"""
-        <div class="page-header">
-          <div>
-            <h1 class="page-title">{pagina}</h1>
-            <div class="page-subtitle">{subtitles[pagina]}</div>
-          </div>
-          <span class="source-pill {pill_cls}">{pill_txt}</span>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    if st.session_state.toast:
+        t = st.session_state.toast
+        if t["ok"]:
+            st.success(t["msg"])
+        else:
+            st.error(t["msg"])
+        st.session_state.toast = None
 
-    c_state = st.session_state.console
-    c_cls = "ok" if c_state["kind"] == "ok" else ("err" if c_state["kind"] == "err" else "")
-    st.markdown(
-        f"""
-        <div class="console-box {c_cls}">
-          <div><strong>Console Oracle / PL/SQL:</strong> {c_state['msg']}</div>
-          <span class="console-code">{c_state['code']}</span>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    if pagina == "Painel do Dia":
-        render_painel_do_dia(data, actions)
-    elif pagina == "Agenda & Atendimentos":
-        render_agenda(data, actions)
-    elif pagina == "Novo Agendamento":
-        render_novo_agendamento(data, actions)
-    elif pagina == "Caixa & Comissoes":
-        render_caixa_comissoes(data, actions)
-    elif pagina == "Clientes & Catalogo":
-        render_clientes_catalogo(data, actions)
-    elif pagina == "Consultas SQL & Auditoria":
-        render_consultas_auditoria(data, actions)
+    if st.session_state.nav_page == "Barbearia & Servicos":
+        render_vitrine_page(data, actions)
+    elif st.session_state.nav_page == "Calendario & Agenda":
+        render_calendario_agenda_page(data, actions)
+    elif st.session_state.nav_page == "Comissoes & Caixa":
+        render_comissoes_caixa_page(data, actions)
+    elif st.session_state.nav_page == "Clientes & Catalogo":
+        render_clientes_catalogo_page(data, actions)
+    elif st.session_state.nav_page == "Relatorios & Historico":
+        render_relatorios_historico_page(data, actions)
 
 
 if __name__ == "__main__":

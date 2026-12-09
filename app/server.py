@@ -176,17 +176,7 @@ class BarbeariaHandler(BaseHTTPRequestHandler):
         path = parsed.path
         qs = parse_qs(parsed.query)
 
-        if path in ("/", "/index.html"):
-            html_path = STATIC_DIR / "index.html"
-            data = html_path.read_bytes()
-            self.send_response(HTTPStatus.OK)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
-            return
-
-        if path in ("/prototipo", "/prototipo.html"):
+        if path in ("/", "/index.html", "/prototipo", "/prototipo.html"):
             proto_path = STATIC_DIR / "prototipo.html"
             data = proto_path.read_bytes()
             self.send_response(HTTPStatus.OK)
@@ -262,15 +252,18 @@ class BarbeariaHandler(BaseHTTPRequestHandler):
                         )
                         agenda = fetch_all_dicts(cur)
 
-                        cur.execute("SELECT id_cliente, nome, telefone, email FROM TB_CLIENTE ORDER BY nome")
+                        cur.execute("SELECT id_cliente, nome, telefone, email, cpf FROM TB_CLIENTE ORDER BY nome")
                         clientes = fetch_all_dicts(cur)
 
                         cur.execute("SELECT id_barbeiro, nome, telefone, percentual_comissao, ativo FROM TB_BARBEIRO ORDER BY nome")
                         barbeiros = fetch_all_dicts(cur)
 
+                        cur.execute("SELECT id_categoria, nome, descricao FROM TB_CATEGORIA_SERVICO ORDER BY nome")
+                        categorias = fetch_all_dicts(cur)
+
                         cur.execute(
                             """
-                            SELECT s.id_servico, s.nome, c.nome AS categoria, s.preco, s.duracao_minutos, s.ativo
+                            SELECT s.id_servico, s.id_categoria, s.nome, c.nome AS categoria, s.preco, s.duracao_minutos, s.ativo
                               FROM TB_SERVICO s
                               JOIN TB_CATEGORIA_SERVICO c ON c.id_categoria = s.id_categoria
                              ORDER BY c.nome, s.nome
@@ -291,12 +284,22 @@ class BarbeariaHandler(BaseHTTPRequestHandler):
 
                         cur.execute(
                             """
+                            SELECT forma_pagamento, COUNT(*) AS qtd, NVL(SUM(valor_pago), 0) AS total_pago
+                              FROM TB_PAGAMENTO
+                             GROUP BY forma_pagamento
+                             ORDER BY total_pago DESC
+                            """
+                        )
+                        pagamentos_por_forma = fetch_all_dicts(cur)
+
+                        cur.execute(
+                            """
                             SELECT id_log, tabela, operacao, usuario_oracle,
                                    TO_CHAR(data_hora, 'DD/MM/YYYY HH24:MI:SS') AS data_hora,
                                    detalhes
                               FROM TB_LOG_AUDITORIA
                              ORDER BY id_log DESC
-                             FETCH FIRST 40 ROWS ONLY
+                             FETCH FIRST 50 ROWS ONLY
                             """
                         )
                         logs = fetch_all_dicts(cur)
@@ -309,8 +312,10 @@ class BarbeariaHandler(BaseHTTPRequestHandler):
                             "agenda": agenda,
                             "clientes": clientes,
                             "barbeiros": barbeiros,
+                            "categorias": categorias,
                             "servicos": servicos,
                             "faturamento": faturamento,
+                            "pagamentos_por_forma": pagamentos_por_forma,
                             "logs": logs,
                             "consultas": [
                                 {"id": k, "titulo": v["titulo"], "tecnica": v["tecnica"]}
@@ -505,6 +510,101 @@ class BarbeariaHandler(BaseHTTPRequestHandler):
                         HTTPStatus.CREATED,
                         {"ok": True, "id_cliente": new_cid, "mensagem": f"Cliente '{nome}' cadastrado (ID={new_cid})."},
                     )
+                    return
+
+                if path == "/api/clientes/atualizar":
+                    id_cli = int(body["id_cliente"])
+                    nome = str(body.get("nome", "")).strip()
+                    telefone = str(body.get("telefone", "")).strip()
+                    email = str(body.get("email", "")).strip() or None
+                    cpf = str(body.get("cpf", "")).strip() or None
+                    with conn.cursor() as cur:
+                        cur.execute(
+                            """
+                            UPDATE TB_CLIENTE
+                               SET nome = :1, telefone = :2, email = :3, cpf = :4
+                             WHERE id_cliente = :5
+                            """,
+                            [nome, telefone, email, cpf, id_cli],
+                        )
+                        conn.commit()
+                    self.send_json(HTTPStatus.OK, {"ok": True, "mensagem": f"Cliente '{nome}' atualizado."})
+                    return
+
+                if path == "/api/barbeiros":
+                    nome = str(body.get("nome", "")).strip()
+                    telefone = str(body.get("telefone", "")).strip()
+                    comissao = float(body.get("percentual_comissao", 30))
+                    ativo = "N" if str(body.get("ativo", "S")).upper() == "N" else "S"
+                    with conn.cursor() as cur:
+                        out_id = cur.var(int)
+                        cur.execute(
+                            """
+                            INSERT INTO TB_BARBEIRO (nome, telefone, percentual_comissao, ativo)
+                            VALUES (:1, :2, :3, :4)
+                            RETURNING id_barbeiro INTO :5
+                            """,
+                            [nome, telefone, comissao, ativo, out_id],
+                        )
+                        conn.commit()
+                        new_bid = out_id.getvalue()[0] if isinstance(out_id.getvalue(), list) else out_id.getvalue()
+                    self.send_json(HTTPStatus.CREATED, {"ok": True, "id_barbeiro": new_bid, "mensagem": f"Barbeiro '{nome}' cadastrado."})
+                    return
+
+                if path == "/api/barbeiros/atualizar":
+                    id_b = int(body["id_barbeiro"])
+                    comissao = float(body.get("percentual_comissao", 30))
+                    ativo = "N" if str(body.get("ativo", "S")).upper() == "N" else "S"
+                    with conn.cursor() as cur:
+                        cur.execute(
+                            """
+                            UPDATE TB_BARBEIRO
+                               SET percentual_comissao = :1, ativo = :2
+                             WHERE id_barbeiro = :3
+                            """,
+                            [comissao, ativo, id_b],
+                        )
+                        conn.commit()
+                    self.send_json(HTTPStatus.OK, {"ok": True, "mensagem": "Dados do barbeiro atualizados."})
+                    return
+
+                if path == "/api/servicos":
+                    id_cat = int(body["id_categoria"])
+                    nome = str(body.get("nome", "")).strip()
+                    preco = float(body.get("preco", 0))
+                    duracao = int(body.get("duracao_minutos", 30))
+                    ativo = "N" if str(body.get("ativo", "S")).upper() == "N" else "S"
+                    with conn.cursor() as cur:
+                        out_id = cur.var(int)
+                        cur.execute(
+                            """
+                            INSERT INTO TB_SERVICO (id_categoria, nome, preco, duracao_minutos, ativo)
+                            VALUES (:1, :2, :3, :4, :5)
+                            RETURNING id_servico INTO :6
+                            """,
+                            [id_cat, nome, preco, duracao, ativo, out_id],
+                        )
+                        conn.commit()
+                        new_sid = out_id.getvalue()[0] if isinstance(out_id.getvalue(), list) else out_id.getvalue()
+                    self.send_json(HTTPStatus.CREATED, {"ok": True, "id_servico": new_sid, "mensagem": f"Servico '{nome}' cadastrado."})
+                    return
+
+                if path == "/api/servicos/atualizar":
+                    id_s = int(body["id_servico"])
+                    preco = float(body.get("preco", 0))
+                    duracao = int(body.get("duracao_minutos", 30))
+                    ativo = "N" if str(body.get("ativo", "S")).upper() == "N" else "S"
+                    with conn.cursor() as cur:
+                        cur.execute(
+                            """
+                            UPDATE TB_SERVICO
+                               SET preco = :1, duracao_minutos = :2, ativo = :3
+                             WHERE id_servico = :4
+                            """,
+                            [preco, duracao, ativo, id_s],
+                        )
+                        conn.commit()
+                    self.send_json(HTTPStatus.OK, {"ok": True, "mensagem": "Servico atualizado no catalogo."})
                     return
 
                 self.send_json(HTTPStatus.NOT_FOUND, {"ok": False, "error": "Endpoint POST desconhecido."})
